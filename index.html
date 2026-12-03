@@ -112,14 +112,18 @@
       <!-- Main Content Container -->
       <main class="flex-1 overflow-y-auto custom-scrollbar p-4 relative" id="scrollContainer">
         
-        <div id="selectActionBar" class="hidden sticky top-0 z-30 mb-4 p-3 bg-indigo-950/90 border border-indigo-500/40 rounded-2xl backdrop-blur-md flex items-center justify-between shadow-xl">
-          <div class="text-xs font-semibold text-indigo-200">
-            <span id="selectedCount">0</span> sélectionné(s)
+        <div id="selectActionBar" class="hidden sticky top-0 z-30 mb-4 p-2.5 bg-indigo-950/95 border border-indigo-500/40 rounded-2xl backdrop-blur-md flex items-center justify-between gap-2 shadow-xl">
+          <div class="text-xs font-semibold text-indigo-200 pl-1 whitespace-nowrap">
+            <span id="selectedCount">0</span> sélect.
           </div>
-          <div class="flex items-center gap-2">
-            <button onclick="selectAllItems()" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-900/60 border border-indigo-700/50 text-indigo-200 font-medium active:scale-95">Tout</button>
-            <button onclick="moveSelectedItems()" class="text-xs px-3 py-1.5 rounded-lg bg-indigo-600 text-white font-medium active:scale-95">Déplacer</button>
-            <button onclick="deleteSelectedItems()" class="text-xs px-3 py-1.5 rounded-lg bg-rose-600 text-white font-medium active:scale-95">Supprimer</button>
+          <div class="flex items-center gap-1.5 flex-wrap justify-end">
+            <button onclick="selectAllItems()" class="text-xs px-2.5 py-1.5 rounded-lg bg-indigo-900/60 border border-indigo-700/50 text-indigo-200 font-medium active:scale-95">Tout</button>
+            <button onclick="saveSelectedToDevice()" class="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-medium active:scale-95 flex items-center gap-1">
+              <i class="fa-solid fa-download text-[10px]"></i>
+              <span>Enregistrer</span>
+            </button>
+            <button onclick="moveSelectedItems()" class="text-xs px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-medium active:scale-95">Déplacer</button>
+            <button onclick="deleteSelectedItems()" class="text-xs px-2.5 py-1.5 rounded-lg bg-rose-600 text-white font-medium active:scale-95">Suppr.</button>
           </div>
         </div>
 
@@ -262,7 +266,7 @@
       </div>
     </div>
 
-    <!-- Media Viewer Modal (Respecte la taille d'écran avec object-contain) -->
+    <!-- Media Viewer Modal -->
     <div id="mediaViewerModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col justify-between h-full p-0 overflow-hidden">
       <div class="absolute top-12 right-4 z-50">
         <button onclick="closeMediaViewer()" class="w-10 h-10 rounded-full bg-slate-900/80 text-white border border-slate-700 flex items-center justify-center active:scale-95">
@@ -272,7 +276,7 @@
       <div id="viewerContainer" class="w-full h-full p-0 m-0 flex items-center justify-center overflow-hidden"></div>
     </div>
 
-    <!-- Slideshow Fullscreen Viewer (Appui sur l'écran pour passer à la suivante) -->
+    <!-- Slideshow Fullscreen Viewer -->
     <div id="slideshowViewer" class="hidden fixed inset-0 z-50 bg-black flex items-center justify-center select-none" onclick="nextSlideshowItem()">
       <button onclick="event.stopPropagation(); stopSlideshow();" class="absolute top-6 right-6 z-50 w-10 h-10 rounded-full bg-slate-900/60 text-white/80 border border-slate-700/50 flex items-center justify-center active:scale-95">
         <i class="fa-solid fa-xmark"></i>
@@ -311,6 +315,16 @@
         return `video/${ext === 'mov' ? 'quicktime' : (ext === 'mkv' || ext === 'm4v' || ext === 'avi' ? 'mp4' : ext)}`;
       }
       return 'application/octet-stream';
+    }
+
+    function getExtensionFromItem(item) {
+      if (item.name && item.name.includes('.')) {
+        const parts = item.name.split('.');
+        const ext = parts[parts.length - 1].toLowerCase();
+        if (ext && ext.length <= 5) return ext;
+      }
+      const sub = (item.type || '').split('/')[1] || 'bin';
+      return sub.split(';')[0] || 'bin';
     }
 
     function clearObjectUrls() {
@@ -365,6 +379,16 @@
             resolve(items);
           }
         };
+        request.onerror = (e) => reject(e);
+      });
+    }
+
+    function getAllMediaFromDB() {
+      return new Promise((resolve, reject) => {
+        const tx = appState.db.transaction('media', 'readonly');
+        const store = tx.objectStore('media');
+        const request = store.getAll();
+        request.onsuccess = () => resolve(request.result || []);
         request.onerror = (e) => reject(e);
       });
     }
@@ -443,7 +467,6 @@
     }
 
     function validatePin() {
-      // Synchronisation actualisée du PIN depuis le stockage
       const activePin = localStorage.getItem('calculathor_pin') || appState.pin;
       if (appState.enteredPin === activePin) {
         document.getElementById('lockScreen').classList.add('opacity-0', 'pointer-events-none');
@@ -569,7 +592,7 @@
             }
           };
 
-          const isVideo = item.type.startsWith('video');
+          const isVideo = item.type && item.type.startsWith('video');
           card.innerHTML = `
             ${isVideo ? 
               `<video src="${objectUrl}#t=0.1" class="w-full h-full object-cover pointer-events-none" preload="metadata" muted playsinline></video>
@@ -654,6 +677,81 @@
       document.getElementById('selectedCount').innerText = appState.selectedItems.size;
     }
 
+    // Enregistrer les médias sélectionnés sur le téléphone (Galerie / Fichiers)
+    async function saveSelectedToDevice() {
+      if (appState.selectedItems.size === 0) return;
+
+      const ids = Array.from(appState.selectedItems);
+      showProgressModal('Préparation...', `0 / ${ids.length}`);
+
+      const filesToShare = [];
+      const records = [];
+
+      try {
+        for (let i = 0; i < ids.length; i++) {
+          const item = await getMediaItemBlob(ids[i]);
+          if (item && item.blob) {
+            const ext = getExtensionFromItem(item);
+            const cleanName = item.name && item.name.includes('.') ? item.name : `${item.id}.${ext}`;
+            const mimeType = item.type || getMimeType(cleanName);
+            const fileObj = new File([item.blob], cleanName, { type: mimeType });
+            filesToShare.push(fileObj);
+            records.push({ name: cleanName, blob: item.blob });
+          }
+          updateProgressModal(((i + 1) / ids.length) * 60, `${i + 1} / ${ids.length}`);
+        }
+
+        if (filesToShare.length === 0) {
+          hideProgressModal();
+          showToast('Aucun fichier à enregistrer');
+          return;
+        }
+
+        // Partage natif mobile (permet "Enregistrer l'image / la vidéo" sur iOS/Android)
+        if (navigator.canShare && navigator.canShare({ files: filesToShare })) {
+          hideProgressModal();
+          try {
+            await navigator.share({
+              files: filesToShare,
+              title: 'Médias Calculathor'
+            });
+            showToast('Enregistrement / partage effectué');
+            if (appState.isSelectMode) toggleSelectMode();
+            return;
+          } catch (shareErr) {
+            if (shareErr && shareErr.name === 'AbortError') {
+              showToast('Enregistrement annulé');
+              return;
+            }
+            // Si le partage échoue pour une autre raison, bascule vers téléchargement direct
+          }
+        }
+
+        // Repli téléchargement direct sur l'appareil
+        for (let i = 0; i < records.length; i++) {
+          const rec = records[i];
+          const url = URL.createObjectURL(rec.blob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = rec.name;
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          setTimeout(() => URL.revokeObjectURL(url), 1500);
+          updateProgressModal(60 + (((i + 1) / records.length) * 40), `Téléchargement ${i + 1} / ${records.length}`);
+          await new Promise(r => setTimeout(r, 120));
+        }
+
+        hideProgressModal();
+        showToast(`${records.length} fichier(s) enregistré(s)`);
+        if (appState.isSelectMode) toggleSelectMode();
+      } catch (err) {
+        console.error(err);
+        hideProgressModal();
+        showToast('Erreur lors de l\'enregistrement');
+      }
+    }
+
     async function deleteSelectedItems() {
       if (appState.selectedItems.size === 0) return;
       
@@ -731,7 +829,7 @@
         zip.forEach((relativePath, file) => {
           if (!file.dir) {
             const mimeType = getMimeType(relativePath);
-            if (mimeType) {
+            if (mimeType && mimeType !== 'application/octet-stream') {
               entries.push({ relativePath, file, mimeType });
             }
           }
@@ -831,14 +929,14 @@
       renderVault();
     }
 
-    // Media Viewer (respecte la taille de l'écran avec object-contain)
+    // Media Viewer
     async function openMediaViewer(id) {
       const item = await getMediaItemBlob(id);
       if (!item) return;
 
       const container = document.getElementById('viewerContainer');
       const url = URL.createObjectURL(item.blob);
-      const isVideo = item.type.startsWith('video');
+      const isVideo = item.type && item.type.startsWith('video');
 
       container.innerHTML = isVideo ? 
         `<video src="${url}" controls autoplay class="w-full h-full object-contain m-0 p-0"></video>` : 
@@ -907,12 +1005,11 @@
       }
 
       const url = URL.createObjectURL(item.blob);
-      const isVideo = item.type.startsWith('video');
+      const isVideo = item.type && item.type.startsWith('video');
       const photoDuration = parseInt(document.getElementById('photoDurationSlider').value) * 1000;
       const fullVideo = document.getElementById('fullVideoToggle').checked;
 
       if (isVideo) {
-        // Vidéo lue naturellement sans lecteur lourd dans le diaporama
         container.innerHTML = `<video id="slideVideo" src="${url}" autoplay muted playsinline class="w-full h-full object-contain"></video>`;
         const video = document.getElementById('slideVideo');
         if (fullVideo) {
@@ -953,45 +1050,75 @@
       }
     }
 
+    // Export ZIP sécurisé (évite les crashs mémoire / curseur asynchrone)
     async function exportBackupZip() {
       closeModal('settingsModal');
-      showProgressModal('Export Sauvegarde...', 'Préparation des fichiers');
+      showProgressModal('Export Sauvegarde...', 'Lecture des fichiers...');
 
-      const zip = new JSZip();
-      zip.file('folders.json', JSON.stringify(appState.folders));
+      try {
+        const allMedia = await getAllMediaFromDB();
+        const zip = new JSZip();
+        zip.file('folders.json', JSON.stringify(appState.folders));
 
-      const mediaFolder = zip.folder('media');
-      const metadata = [];
+        const mediaFolder = zip.folder('media');
+        const metadata = [];
 
-      const tx = appState.db.transaction('media', 'readonly');
-      const store = tx.objectStore('media');
-      const request = store.openCursor();
+        for (let i = 0; i < allMedia.length; i++) {
+          const item = allMedia[i];
+          if (!item || !item.blob) continue;
 
-      request.onsuccess = async (e) => {
-        const cursor = e.target.result;
-        if (cursor) {
-          const item = cursor.value;
-          const ext = item.type.split('/')[1] || 'bin';
+          const ext = getExtensionFromItem(item);
+          const safeType = item.type || getMimeType(item.name || `file.${ext}`);
           mediaFolder.file(`${item.id}.${ext}`, item.blob);
-          metadata.push({ id: item.id, folderId: item.folderId, name: item.name, type: item.type });
-          cursor.continue();
-        } else {
-          zip.file('metadata.json', JSON.stringify(metadata));
-          updateProgressModal(80, 'Compression du ZIP...');
-          
-          const content = await zip.generateAsync({ type: 'blob' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(content);
-          a.download = `calculathor_backup_${Date.now()}.zip`;
-          a.click();
+          metadata.push({
+            id: item.id,
+            folderId: item.folderId,
+            name: item.name || `${item.id}.${ext}`,
+            type: safeType
+          });
 
-          hideProgressModal();
-          showToast('Exportation terminée');
+          const pct = allMedia.length > 0 ? Math.round(((i + 1) / allMedia.length) * 60) : 60;
+          updateProgressModal(pct, `Ajout ${i + 1} / ${allMedia.length}`);
+          if (i % 5 === 0) {
+            await new Promise(r => setTimeout(r, 0));
+          }
         }
-      };
+
+        zip.file('metadata.json', JSON.stringify(metadata));
+        updateProgressModal(75, 'Génération de l\'archive ZIP...');
+
+        const content = await zip.generateAsync(
+          {
+            type: 'blob',
+            compression: 'STORE',
+            streamFiles: true
+          },
+          (metaObj) => {
+            const genPct = 75 + Math.round((metaObj.percent || 0) * 0.25);
+            updateProgressModal(genPct, 'Compression en cours...');
+          }
+        );
+
+        const downloadUrl = URL.createObjectURL(content);
+        const a = document.createElement('a');
+        a.href = downloadUrl;
+        a.download = `calculathor_backup_${Date.now()}.zip`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 4000);
+
+        hideProgressModal();
+        showToast('Exportation terminée');
+      } catch (err) {
+        console.error('Export ZIP error:', err);
+        hideProgressModal();
+        showToast('Échec de l\'export (mémoire insuffisante ou fichier trop volumineux)');
+      }
     }
 
     function triggerZipImport() {
+      document.getElementById('zipFileInput').value = '';
       document.getElementById('zipFileInput').click();
     }
 
@@ -1015,7 +1142,7 @@
 
           let count = 0;
           for (let meta of metadata) {
-            const ext = meta.type.split('/')[1] || 'bin';
+            const ext = getExtensionFromItem(meta);
             const zipFile = zip.file(`media/${meta.id}.${ext}`);
             if (zipFile) {
               const blob = await zipFile.async('blob');
@@ -1033,6 +1160,10 @@
         hideProgressModal();
         showToast('Restauration réussie');
         renderVault();
+      }).catch(err => {
+        console.error(err);
+        hideProgressModal();
+        showToast('Erreur lors de la restauration');
       });
     }
 
