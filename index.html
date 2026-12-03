@@ -1,1211 +1,2087 @@
 <!DOCTYPE html>
-<html lang="fr" class="dark h-full bg-slate-950 text-slate-100 select-none">
+<html lang="fr">
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Calculathor</title>
-  <script src="https://cdn.tailwindcss.com"></script>
-  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#000000" />
+  <title>Vault</title>
   <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
   <style>
-    @import url('https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap');
+    :root {
+      --bg: #000000;
+      --surface: #121214;
+      --surface-2: #1c1c1e;
+      --surface-3: #2c2c2e;
+      --border: rgba(255, 255, 255, 0.1);
+      --text: #ffffff;
+      --text-dim: #8e8e93;
+      --accent: #0a84ff;
+      --reddit: #ff4500;
+      --danger: #ff453a;
+      --success: #30d158;
+      --safe-top: env(safe-area-inset-top, 54px);
+      --safe-bottom: env(safe-area-inset-bottom, 34px);
+    }
+
     * {
-      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, sans-serif;
+      box-sizing: border-box;
       -webkit-tap-highlight-color: transparent;
-      touch-action: manipulation;
+      -webkit-touch-callout: none;
+      user-select: none;
     }
-    .custom-scrollbar::-webkit-scrollbar { width: 4px; height: 4px; }
-    .custom-scrollbar::-webkit-scrollbar-track { background: rgba(0,0,0,0.1); }
-    .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.2); border-radius: 4px; }
-    
-    .media-card.is-selected {
-      outline: 2px solid #6366f1;
-      outline-offset: -2px;
-      transform: scale(0.96);
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
+      overscroll-behavior: none;
+      position: fixed;
+      inset: 0;
     }
-    .media-card.is-selected .select-badge {
-      background-color: #4f46e5 !important;
-      border-color: #6366f1 !important;
+
+    input {
+      user-select: text;
+      -webkit-user-select: text;
     }
-    .media-card.is-selected .select-icon {
-      opacity: 1 !important;
+
+    /* ================= LOCK SCREEN ================= */
+    #lock-screen {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: rgba(8, 8, 10, 0.97);
+      backdrop-filter: blur(30px);
+      -webkit-backdrop-filter: blur(30px);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: space-between;
+      padding: calc(var(--safe-top) + 30px) 24px calc(var(--safe-bottom) + 30px);
+      transition: opacity 0.2s ease, transform 0.2s ease;
+    }
+
+    #lock-screen.hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(1.04);
+    }
+
+    .lock-header {
+      text-align: center;
+      margin-top: 20px;
+    }
+
+    .lock-icon {
+      width: 44px;
+      height: 44px;
+      margin: 0 auto 16px;
+      border-radius: 12px;
+      background: var(--surface-2);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border: 1px solid var(--border);
+    }
+
+    .lock-title {
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.3px;
+    }
+
+    .pin-dots {
+      display: flex;
+      gap: 18px;
+      justify-content: center;
+      margin-top: 24px;
+    }
+
+    .pin-dot {
+      width: 14px;
+      height: 14px;
+      border-radius: 50%;
+      border: 1.5px solid rgba(255, 255, 255, 0.45);
+      transition: all 0.12s ease;
+    }
+
+    .pin-dot.filled {
+      background: #ffffff;
+      border-color: #ffffff;
+      transform: scale(1.08);
+    }
+
+    .pin-dots.shake {
+      animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
+    }
+
+    @keyframes shake {
+      10%, 90% { transform: translate3d(-2px, 0, 0); }
+      20%, 80% { transform: translate3d(4px, 0, 0); }
+      30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
+      40%, 60% { transform: translate3d(6px, 0, 0); }
+    }
+
+    .keypad {
+      display: grid;
+      grid-template-columns: repeat(3, 78px);
+      gap: 18px 24px;
+      justify-content: center;
+      margin-bottom: 10px;
+    }
+
+    .key-btn {
+      width: 78px;
+      height: 78px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.12);
+      color: #ffffff;
+      font-size: 30px;
+      font-weight: 400;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.1s ease, transform 0.08s ease;
+    }
+
+    .key-btn:active {
+      background: rgba(255, 255, 255, 0.35);
+      transform: scale(0.94);
+    }
+
+    .key-btn.empty {
+      background: transparent;
+      pointer-events: none;
+    }
+
+    .key-btn.del {
+      background: transparent;
+      font-size: 20px;
+    }
+
+    /* ================= MAIN APP SHELL ================= */
+    #app {
+      position: fixed;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg);
+    }
+
+    header.app-header {
+      padding: calc(var(--safe-top) + 8px) 18px 12px;
+      background: rgba(12, 12, 14, 0.88);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 20;
+      min-height: calc(var(--safe-top) + 52px);
+    }
+
+    .header-left, .header-right {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      min-width: 80px;
+    }
+
+    .header-right {
+      justify-content: flex-end;
+    }
+
+    .header-title {
+      font-size: 17px;
+      font-weight: 600;
+      letter-spacing: -0.2px;
+      text-align: center;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 190px;
+    }
+
+    .icon-btn {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      height: 36px;
+      padding: 0 12px;
+      border-radius: 18px;
+      font-size: 14px;
+      font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    .icon-btn.circle {
+      width: 36px;
+      padding: 0;
+      border-radius: 50%;
+    }
+
+    .icon-btn.primary {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .icon-btn:active {
+      opacity: 0.75;
+    }
+
+    /* ================= SCROLLABLE CONTENT ================= */
+    .view-container {
+      flex: 1;
+      overflow-y: auto;
+      overflow-x: hidden;
+      -webkit-overflow-scrolling: touch;
+      padding: 16px 16px calc(var(--safe-bottom) + 84px);
+    }
+
+    .view-container::-webkit-scrollbar {
+      display: none;
+    }
+
+    /* ================= FOLDERS GRID ================= */
+    .folders-grid {
+      display: grid;
+      grid-template-columns: repeat(2, 1fr);
+      gap: 14px;
+    }
+
+    .folder-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      cursor: pointer;
+      transition: transform 0.15s ease;
+    }
+
+    .folder-card:active {
+      transform: scale(0.97);
+    }
+
+    .folder-cover {
+      width: 100%;
+      aspect-ratio: 1 / 1;
+      background: var(--surface-2);
+      position: relative;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+    }
+
+    .folder-cover img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+    }
+
+    .folder-placeholder {
+      color: var(--text-dim);
+      opacity: 0.5;
+    }
+
+    .folder-info {
+      padding: 10px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: var(--surface);
+    }
+
+    .folder-name {
+      font-size: 15px;
+      font-weight: 600;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .folder-more {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      padding: 4px;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    /* ================= MEDIA GALLERY GRID ================= */
+    .media-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 3px;
+      margin: -16px -16px 0;
+    }
+
+    .media-item {
+      position: relative;
+      aspect-ratio: 1 / 1;
+      background: var(--surface-2);
+      overflow: hidden;
+    }
+
+    .media-item img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      pointer-events: none;
+    }
+
+    .video-badge {
+      position: absolute;
+      bottom: 6px;
+      right: 6px;
+      background: rgba(0, 0, 0, 0.65);
+      backdrop-filter: blur(6px);
+      padding: 3px 7px;
+      border-radius: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .media-name-tag {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: 4px 6px;
+      font-size: 10px;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      pointer-events: none;
+    }
+
+    .select-check {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      width: 22px;
+      height: 22px;
+      border-radius: 50%;
+      border: 2px solid #fff;
+      background: rgba(0, 0, 0, 0.4);
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .selection-mode .select-check {
+      display: flex;
+    }
+
+    .media-item.selected .select-check {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .media-item.selected img {
+      opacity: 0.7;
+      transform: scale(0.94);
+      transition: all 0.15s ease;
+    }
+
+    /* ================= SELECTION ACTION BAR ================= */
+    #selection-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(24, 24, 28, 0.94);
+      backdrop-filter: blur(20px);
+      -webkit-backdrop-filter: blur(20px);
+      border-top: 1px solid var(--border);
+      padding: 12px 20px calc(var(--safe-bottom) + 12px);
+      display: none;
+      justify-content: space-around;
+      align-items: center;
+      z-index: 40;
+    }
+
+    #selection-bar.active {
+      display: flex;
+    }
+
+    .sel-action {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 14px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .sel-action.danger {
+      color: var(--danger);
+    }
+
+    /* ================= BOTTOM TAB BAR ================= */
+    nav.tab-bar {
+      position: fixed;
+      bottom: 0;
+      left: 0;
+      right: 0;
+      background: rgba(14, 14, 16, 0.88);
+      backdrop-filter: blur(24px);
+      -webkit-backdrop-filter: blur(24px);
+      border-top: 1px solid var(--border);
+      padding: 8px 10px calc(var(--safe-bottom) + 6px);
+      display: flex;
+      justify-content: space-around;
+      z-index: 30;
+    }
+
+    .tab-item {
+      background: none;
+      border: none;
+      color: var(--text-dim);
+      font-size: 11px;
+      font-weight: 500;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 4px;
+      flex: 1;
+      cursor: pointer;
+    }
+
+    .tab-item.active {
+      color: var(--accent);
+    }
+
+    /* ================= FULLSCREEN MEDIA VIEWER ================= */
+    #media-viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 100;
+      background: #000000;
+      display: none;
+      flex-direction: column;
+      touch-action: none;
+    }
+
+    #media-viewer.active {
+      display: flex;
+    }
+
+    .viewer-top {
+      position: absolute;
+      top: 0;
+      left: 0;
+      right: 0;
+      padding: calc(var(--safe-top) + 6px) 16px 12px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
+      z-index: 105;
+    }
+
+    .viewer-stage {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow: hidden;
+      position: relative;
+    }
+
+    #viewer-img {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+      transform-origin: center center;
+      will-change: transform;
+    }
+
+    #viewer-video {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      background: #000;
+    }
+
+    /* ================= STORIES SLIDESHOW ================= */
+    #slideshow-viewer {
+      position: fixed;
+      inset: 0;
+      z-index: 150;
+      background: #000000;
+      display: none;
+      flex-direction: column;
+    }
+
+    #slideshow-viewer.active {
+      display: flex;
+    }
+
+    .story-bars {
+      position: absolute;
+      top: calc(var(--safe-top) + 6px);
+      left: 10px;
+      right: 10px;
+      display: flex;
+      gap: 4px;
+      z-index: 160;
+    }
+
+    .story-bar-bg {
+      flex: 1;
+      height: 2.5px;
+      background: rgba(255, 255, 255, 0.28);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+
+    .story-bar-fill {
+      width: 0%;
+      height: 100%;
+      background: #ffffff;
+    }
+
+    .story-header {
+      position: absolute;
+      top: calc(var(--safe-top) + 18px);
+      left: 14px;
+      right: 14px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      z-index: 160;
+      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
+    }
+
+    .story-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .story-stage img, .story-stage video {
+      max-width: 100vw;
+      max-height: 100vh;
+      width: auto;
+      height: auto;
+      object-fit: contain;
+    }
+
+    .story-tap-left, .story-tap-right {
+      position: absolute;
+      top: 90px;
+      bottom: 40px;
+      width: 38%;
+      z-index: 155;
+    }
+
+    .story-tap-left { left: 0; }
+    .story-tap-right { right: 0; }
+
+    /* ================= HTML RUNNER FULLSCREEN ================= */
+    #html-runner {
+      position: fixed;
+      inset: 0;
+      z-index: 200;
+      background: #000;
+      display: none;
+      flex-direction: column;
+    }
+
+    #html-runner.active {
+      display: flex;
+    }
+
+    #html-iframe {
+      flex: 1;
+      width: 100%;
+      height: 100%;
+      border: none;
+      background: #000;
+    }
+
+    .runner-close-pill {
+      position: fixed;
+      top: calc(var(--safe-top) + 4px);
+      right: 14px;
+      z-index: 210;
+      background: rgba(20, 20, 22, 0.88);
+      backdrop-filter: blur(12px);
+      color: #fff;
+      border: 1px solid rgba(255,255,255,0.22);
+      padding: 6px 12px;
+      border-radius: 20px;
+      font-size: 12px;
+      font-weight: 600;
+    }
+
+    /* ================= MODALS / SHEETS ================= */
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      backdrop-filter: blur(8px);
+      z-index: 300;
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+    }
+
+    .modal-backdrop.active {
+      display: flex;
+    }
+
+    .modal-sheet {
+      width: 100%;
+      max-width: 500px;
+      background: var(--surface);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border-top: 1px solid var(--border);
+      padding: 20px 20px calc(var(--safe-bottom) + 20px);
+      max-height: 85vh;
+      overflow-y: auto;
+    }
+
+    .modal-title {
+      font-size: 18px;
+      font-weight: 600;
+      margin: 0 0 16px;
+      text-align: center;
+    }
+
+    .form-input {
+      width: 100%;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 13px 14px;
+      color: #fff;
+      font-size: 16px;
+      margin-bottom: 14px;
+      outline: none;
+    }
+
+    .sheet-btn {
+      width: 100%;
+      padding: 14px;
+      border-radius: 14px;
+      border: none;
+      background: var(--surface-2);
+      color: #fff;
+      font-size: 16px;
+      font-weight: 600;
+      margin-bottom: 10px;
+      cursor: pointer;
+    }
+
+    .sheet-btn.primary {
+      background: var(--accent);
+    }
+
+    .sheet-btn.reddit {
+      background: var(--reddit);
+    }
+
+    .sheet-btn.danger {
+      color: var(--danger);
+    }
+
+    .settings-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      overflow: hidden;
+      margin-bottom: 18px;
+    }
+
+    .settings-row {
+      padding: 15px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      font-size: 15px;
+      cursor: pointer;
+    }
+
+    .settings-row:last-child {
+      border-bottom: none;
+    }
+
+    .check-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 12px 14px;
+      background: var(--surface-2);
+      border-radius: 12px;
+      margin-bottom: 8px;
+    }
+
+    .empty-state {
+      text-align: center;
+      color: var(--text-dim);
+      padding: 70px 24px;
+      font-size: 15px;
+    }
+
+    .reddit-hero {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+      margin-bottom: 16px;
     }
   </style>
 </head>
-<body class="h-full w-full overflow-hidden bg-slate-950 text-slate-100 flex flex-col justify-between">
+<body>
 
-  <!-- APP CONTAINER -->
-  <div id="app" class="h-full w-full flex flex-col justify-between relative overflow-hidden">
-    
-    <!-- 1. LOCK SCREEN (PIN DIGICODE) -->
-    <div id="lockScreen" class="absolute inset-0 z-50 bg-slate-950 flex flex-col justify-between p-6 pt-[50px] max-w-md mx-auto w-full transition-all duration-300">
-      
-      <!-- Top Indicator -->
-      <div class="flex flex-col items-center">
-        <div class="w-16 h-16 bg-indigo-600/20 text-indigo-500 rounded-3xl flex items-center justify-center text-2xl font-bold mb-4 shadow-lg shadow-indigo-500/10 border border-indigo-500/20">
-          <i class="fa-solid fa-lock"></i>
-        </div>
-        <h1 class="text-2xl font-bold tracking-tight text-white mb-1">Coffre Sécurisé</h1>
-        <p class="text-xs text-slate-400 font-medium">Saisissez votre code PIN (Défaut: 0507)</p>
-        
-        <!-- Code Dots -->
-        <div class="flex gap-4 mt-8" id="pinDots">
-          <div class="w-4 h-4 rounded-full border-2 border-slate-700 transition-all duration-200"></div>
-          <div class="w-4 h-4 rounded-full border-2 border-slate-700 transition-all duration-200"></div>
-          <div class="w-4 h-4 rounded-full border-2 border-slate-700 transition-all duration-200"></div>
-          <div class="w-4 h-4 rounded-full border-2 border-slate-700 transition-all duration-200"></div>
-        </div>
+  <!-- ================= ÉCRAN DE VERROUILLAGE ================= -->
+  <div id="lock-screen">
+    <div class="lock-header">
+      <div class="lock-icon">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
+          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
+        </svg>
       </div>
-
-      <!-- Keypad Grid -->
-      <div class="w-full max-w-xs mx-auto grid grid-cols-3 gap-4 pb-8">
-        <button onclick="pressDigit('1')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">1</button>
-        <button onclick="pressDigit('2')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">2</button>
-        <button onclick="pressDigit('3')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">3</button>
-
-        <button onclick="pressDigit('4')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">4</button>
-        <button onclick="pressDigit('5')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">5</button>
-        <button onclick="pressDigit('6')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">6</button>
-
-        <button onclick="pressDigit('7')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">7</button>
-        <button onclick="pressDigit('8')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">8</button>
-        <button onclick="pressDigit('9')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">9</button>
-
-        <button onclick="clearPin()" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-xs font-semibold text-slate-400 flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md uppercase tracking-wider">Effacer</button>
-        <button onclick="pressDigit('0')" class="h-20 w-20 mx-auto rounded-full bg-slate-900 border border-slate-800 text-2xl font-semibold flex items-center justify-center active:scale-90 active:bg-slate-800 transition-all shadow-md">0</button>
-        <button onclick="validatePin()" class="h-20 w-20 mx-auto rounded-full bg-indigo-600 border border-indigo-500 text-lg font-bold flex items-center justify-center active:scale-90 active:bg-indigo-500 transition-all shadow-lg shadow-indigo-600/30 text-white">OK</button>
+      <div class="lock-title" id="lock-prompt">Entrez le code d'accès</div>
+      <div class="pin-dots" id="pin-dots">
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
+        <div class="pin-dot"></div>
       </div>
     </div>
 
-    <!-- 2. VAULT MAIN INTERFACE -->
-    <div id="vaultScreen" class="hidden h-full w-full flex-col bg-slate-950">
-      
-      <!-- Top Navigation Bar -->
-      <header class="p-4 pt-[50px] border-b border-slate-800/80 bg-slate-900/50 backdrop-blur-md flex items-center justify-between sticky top-0 z-20">
-        <div class="flex items-center gap-3">
-          <button id="backFolderBtn" onclick="openFolder(null)" class="hidden p-2.5 rounded-xl bg-slate-800/80 text-indigo-400 active:scale-95 transition-all border border-slate-700/50">
-            <i class="fa-solid fa-chevron-left text-sm"></i>
-          </button>
-          <div>
-            <h2 id="currentFolderName" class="font-bold text-lg text-white">Mes Dossiers</h2>
-            <p id="itemCountLabel" class="text-xs text-slate-400">Chargement...</p>
-          </div>
-        </div>
-
-        <div class="flex items-center gap-2">
-          <button id="selectToggleBtn" onclick="toggleSelectMode()" class="hidden p-2.5 rounded-xl bg-slate-800/80 text-slate-300 active:scale-95 transition-all text-xs font-medium px-3 flex items-center gap-2 border border-slate-700/50">
-            <i class="fa-solid fa-check-double"></i>
-            <span>Sélect.</span>
-          </button>
-          
-          <button onclick="openSlideshowModal()" class="p-2.5 rounded-xl bg-indigo-600/20 border border-indigo-500/30 text-indigo-400 active:scale-95 transition-all text-xs font-medium px-3 flex items-center gap-2">
-            <i class="fa-solid fa-play"></i>
-            <span>Diaporama</span>
-          </button>
-
-          <button onclick="openSettingsModal()" class="p-2.5 rounded-xl bg-slate-800/80 text-slate-300 active:scale-95 transition-all text-xs border border-slate-700/50">
-            <i class="fa-solid fa-gear"></i>
-          </button>
-        </div>
-      </header>
-
-      <!-- Main Content Container -->
-      <main class="flex-1 overflow-y-auto custom-scrollbar p-4 relative" id="scrollContainer">
-        
-        <div id="selectActionBar" class="hidden sticky top-0 z-30 mb-4 p-2.5 bg-indigo-950/95 border border-indigo-500/40 rounded-2xl backdrop-blur-md flex items-center justify-between gap-2 shadow-xl">
-          <div class="text-xs font-semibold text-indigo-200 pl-1 whitespace-nowrap">
-            <span id="selectedCount">0</span> sélect.
-          </div>
-          <div class="flex items-center gap-1.5 flex-wrap justify-end">
-            <button onclick="selectAllItems()" class="text-xs px-2.5 py-1.5 rounded-lg bg-indigo-900/60 border border-indigo-700/50 text-indigo-200 font-medium active:scale-95">Tout</button>
-            <button onclick="saveSelectedToDevice()" class="text-xs px-2.5 py-1.5 rounded-lg bg-emerald-600 text-white font-medium active:scale-95 flex items-center gap-1">
-              <i class="fa-solid fa-download text-[10px]"></i>
-              <span>Enregistrer</span>
-            </button>
-            <button onclick="moveSelectedItems()" class="text-xs px-2.5 py-1.5 rounded-lg bg-indigo-600 text-white font-medium active:scale-95">Déplacer</button>
-            <button onclick="deleteSelectedItems()" class="text-xs px-2.5 py-1.5 rounded-lg bg-rose-600 text-white font-medium active:scale-95">Suppr.</button>
-          </div>
-        </div>
-
-        <div id="foldersSection" class="mb-6">
-          <h3 id="foldersSectionTitle" class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 px-1">Dossiers Sécurisés</h3>
-          <div id="foldersGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3"></div>
-        </div>
-
-        <div id="filesSection" class="hidden">
-          <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-3 px-1">Photos & Vidéos</h3>
-          <div id="filesGrid" class="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 gap-2"></div>
-        </div>
-
-        <div id="emptyVaultNotice" class="hidden py-20 flex flex-col items-center justify-center text-center">
-          <div class="w-16 h-16 rounded-full bg-slate-900 border border-slate-800 flex items-center justify-center text-slate-600 text-2xl mb-3">
-            <i class="fa-regular fa-folder-open"></i>
-          </div>
-          <p id="emptyNoticeText" class="text-sm font-medium text-slate-400">Aucun élément disponible</p>
-          <p class="text-xs text-slate-600 mt-1">Utilisez le bouton + pour créer un dossier ou ajouter du contenu</p>
-        </div>
-
-      </main>
-
-      <div class="fixed bottom-6 right-6 z-40">
-        <button onclick="toggleFabMenu()" class="w-14 h-14 rounded-full bg-indigo-600 text-white shadow-xl shadow-indigo-600/40 flex items-center justify-center text-xl active:scale-90 transition-all border border-indigo-400/30">
-          <i id="fabIcon" class="fa-solid fa-plus transition-transform duration-300"></i>
-        </button>
-        
-        <div id="fabMenu" class="hidden absolute bottom-16 right-0 mb-2 flex flex-col gap-2 items-end min-w-[210px]">
-          <button onclick="openCreateFolderModal()" class="w-full bg-slate-900 border border-slate-800 text-slate-200 px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between shadow-xl active:scale-95">
-            <span>Nouveau Dossier</span>
-            <i class="fa-solid fa-folder-plus text-indigo-400"></i>
-          </button>
-          <button onclick="triggerFileInput()" class="w-full bg-slate-900 border border-slate-800 text-slate-200 px-4 py-3 rounded-2xl text-xs font-semibold flex items-center justify-between shadow-xl active:scale-95">
-            <span>Importer Photos/Vidéos/ZIP</span>
-            <i class="fa-solid fa-file-arrow-up text-indigo-400"></i>
-          </button>
-        </div>
-      </div>
-
-      <input type="file" id="mediaFileInput" multiple accept="image/*,video/*,.zip" class="hidden" onchange="handleFileImport(event)">
+    <div class="keypad">
+      <button type="button" class="key-btn" data-key="1">1</button>
+      <button type="button" class="key-btn" data-key="2">2</button>
+      <button type="button" class="key-btn" data-key="3">3</button>
+      <button type="button" class="key-btn" data-key="4">4</button>
+      <button type="button" class="key-btn" data-key="5">5</button>
+      <button type="button" class="key-btn" data-key="6">6</button>
+      <button type="button" class="key-btn" data-key="7">7</button>
+      <button type="button" class="key-btn" data-key="8">8</button>
+      <button type="button" class="key-btn" data-key="9">9</button>
+      <button type="button" class="key-btn empty"></button>
+      <button type="button" class="key-btn" data-key="0">0</button>
+      <button type="button" class="key-btn del" id="key-del">⌫</button>
     </div>
-
-    <!-- 3. MODALS & OVERLAYS -->
-
-    <div id="progressModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-md flex items-center justify-center p-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl flex flex-col items-center text-center">
-        <div class="w-12 h-12 rounded-full border-4 border-indigo-500/30 border-t-indigo-500 animate-spin mb-4"></div>
-        <h3 id="progressTitle" class="text-sm font-bold text-white mb-1">Traitement en cours...</h3>
-        <p id="progressSubtitle" class="text-xs text-slate-400 mb-4">Veuillez patienter...</p>
-        
-        <div class="w-full bg-slate-950 h-2 rounded-full overflow-hidden border border-slate-800">
-          <div id="progressBar" class="bg-indigo-600 h-full w-0 transition-all duration-150"></div>
-        </div>
-      </div>
-    </div>
-
-    <div id="createFolderModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl">
-        <h3 class="text-lg font-bold text-white mb-1">Nouveau dossier</h3>
-        <p class="text-xs text-slate-400 mb-4">Nommez votre dossier confidentiel.</p>
-        <input type="text" id="folderNameInput" placeholder="Ex: Vacances, Documents..." class="w-full bg-slate-950 border border-slate-800 rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-indigo-500 mb-5">
-        <div class="flex gap-3">
-          <button onclick="closeModal('createFolderModal')" class="flex-1 py-3 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300 active:scale-95">Annuler</button>
-          <button onclick="submitCreateFolder()" class="flex-1 py-3 rounded-xl bg-indigo-600 text-xs font-semibold text-white active:scale-95">Créer</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="moveItemsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl">
-        <h3 class="text-lg font-bold text-white mb-1">Déplacer les éléments</h3>
-        <p class="text-xs text-slate-400 mb-4">Sélectionnez le dossier destination.</p>
-        <div id="targetFoldersList" class="max-h-48 overflow-y-auto custom-scrollbar flex flex-col gap-2 mb-5"></div>
-        <button onclick="closeModal('moveItemsModal')" class="w-full py-3 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300 active:scale-95">Annuler</button>
-      </div>
-    </div>
-
-    <div id="slideshowModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl">
-        <h3 class="text-lg font-bold text-white mb-1">Diaporama</h3>
-        <p class="text-xs text-slate-400 mb-4">Affiche aléatoirement le contenu des dossiers choisis.</p>
-        
-        <div class="space-y-4 mb-6">
-          <div>
-            <label class="text-xs text-slate-300 font-medium block mb-1">Dossiers inclus :</label>
-            <div id="slideshowFoldersList" class="max-h-32 overflow-y-auto custom-scrollbar bg-slate-950 p-2 border border-slate-800 rounded-xl space-y-1"></div>
-          </div>
-
-          <div>
-            <div class="flex justify-between text-xs text-slate-300 mb-1">
-              <span>Durée d'affichage photo :</span>
-              <span id="photoDurationVal" class="font-bold text-indigo-400">5s</span>
-            </div>
-            <input type="range" id="photoDurationSlider" min="2" max="30" value="5" class="w-full accent-indigo-500" oninput="document.getElementById('photoDurationVal').innerText = this.value + 's'">
-          </div>
-
-          <div class="flex items-center justify-between bg-slate-950 p-3 border border-slate-800 rounded-xl">
-            <span class="text-xs text-slate-300 font-medium">Lire vidéos entièrement</span>
-            <input type="checkbox" id="fullVideoToggle" checked class="w-4 h-4 accent-indigo-600">
-          </div>
-        </div>
-
-        <div class="flex gap-3">
-          <button onclick="closeModal('slideshowModal')" class="flex-1 py-3 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300 active:scale-95">Annuler</button>
-          <button onclick="startSlideshow()" class="flex-1 py-3 rounded-xl bg-indigo-600 text-xs font-semibold text-white active:scale-95">Lancer</button>
-        </div>
-      </div>
-    </div>
-
-    <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-black/70 backdrop-blur-sm flex items-center justify-center p-4">
-      <div class="bg-slate-900 border border-slate-800 rounded-3xl p-6 w-full max-w-sm shadow-2xl">
-        <h3 class="text-lg font-bold text-white mb-4">Paramètres</h3>
-        
-        <div class="space-y-4 mb-6">
-          <div>
-            <label class="text-xs text-slate-400 block mb-1">Modifier le Code PIN</label>
-            <div class="flex gap-2">
-              <input type="password" id="newPinInput" maxlength="4" placeholder="Nouveau PIN" class="flex-1 bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-xs text-white focus:outline-none focus:border-indigo-500">
-              <button onclick="updatePin()" class="px-4 py-2 bg-indigo-600 text-white rounded-xl text-xs font-semibold active:scale-95">Modifier</button>
-            </div>
-          </div>
-
-          <hr class="border-slate-800">
-
-          <div class="space-y-2">
-            <button onclick="exportBackupZip()" class="w-full py-2.5 px-3 bg-slate-800 border border-slate-700/50 rounded-xl text-xs font-medium text-slate-200 flex items-center justify-between active:scale-95">
-              <span>Exporter sauvegarde complète (ZIP)</span>
-              <i class="fa-solid fa-file-export text-slate-400"></i>
-            </button>
-            <button onclick="triggerZipImport()" class="w-full py-2.5 px-3 bg-slate-800 border border-slate-700/50 rounded-xl text-xs font-medium text-slate-200 flex items-center justify-between active:scale-95">
-              <span>Importer sauvegarde (ZIP)</span>
-              <i class="fa-solid fa-file-import text-slate-400"></i>
-            </button>
-            <input type="file" id="zipFileInput" accept=".zip" class="hidden" onchange="importBackupZip(event)">
-          </div>
-        </div>
-
-        <button onclick="closeModal('settingsModal')" class="w-full py-3 rounded-xl bg-slate-800 text-xs font-semibold text-slate-300 active:scale-95">Fermer</button>
-      </div>
-    </div>
-
-    <!-- Media Viewer Modal -->
-    <div id="mediaViewerModal" class="hidden fixed inset-0 z-50 bg-black flex flex-col justify-between h-full p-0 overflow-hidden">
-      <div class="absolute top-12 right-4 z-50">
-        <button onclick="closeMediaViewer()" class="w-10 h-10 rounded-full bg-slate-900/80 text-white border border-slate-700 flex items-center justify-center active:scale-95">
-          <i class="fa-solid fa-xmark"></i>
-        </button>
-      </div>
-      <div id="viewerContainer" class="w-full h-full p-0 m-0 flex items-center justify-center overflow-hidden"></div>
-    </div>
-
-    <!-- Slideshow Fullscreen Viewer -->
-    <div id="slideshowViewer" class="hidden fixed inset-0 z-50 bg-black flex items-center justify-center select-none" onclick="nextSlideshowItem()">
-      <button onclick="event.stopPropagation(); stopSlideshow();" class="absolute top-6 right-6 z-50 w-10 h-10 rounded-full bg-slate-900/60 text-white/80 border border-slate-700/50 flex items-center justify-center active:scale-95">
-        <i class="fa-solid fa-xmark"></i>
-      </button>
-      <div id="slideshowContent" class="w-full h-full flex items-center justify-center p-2 pointer-events-none"></div>
-    </div>
-
-    <div id="toast" class="fixed bottom-8 left-1/2 -translate-x-1/2 z-50 bg-slate-800 text-slate-100 border border-slate-700 text-xs font-semibold px-4 py-2.5 rounded-full shadow-2xl opacity-0 pointer-events-none transition-all duration-300">
-      Notification
-    </div>
-
   </div>
 
+  <!-- ================= APPLICATION PRINCIPALE ================= -->
+  <div id="app">
+    <header class="app-header">
+      <div class="header-left" id="header-left"></div>
+      <div class="header-title" id="header-title">Dossiers</div>
+      <div class="header-right" id="header-right"></div>
+    </header>
+
+    <main class="view-container" id="main-view"></main>
+
+    <!-- Barre d'actions sélection multiple -->
+    <div id="selection-bar">
+      <button type="button" class="sel-action" onclick="openBatchTargetModal('move')">
+        <span>Déplacer</span>
+      </button>
+      <button type="button" class="sel-action" onclick="openBatchTargetModal('copy')">
+        <span>Copier</span>
+      </button>
+      <button type="button" class="sel-action danger" onclick="deleteSelectedMedia()">
+        <span>Supprimer</span>
+      </button>
+    </div>
+
+    <!-- Navigation basse -->
+    <nav class="tab-bar" id="tab-bar">
+      <button type="button" class="tab-item active" data-tab="folders" onclick="switchTab('folders')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
+        </svg>
+        <span>Dossiers</span>
+      </button>
+      <button type="button" class="tab-item" data-tab="html" onclick="switchTab('html')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="16 18 22 12 16 6"></polyline>
+          <polyline points="8 6 2 12 8 18"></polyline>
+        </svg>
+        <span>Apps HTML</span>
+      </button>
+      <button type="button" class="tab-item" data-tab="reddit" onclick="switchTab('reddit')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="10"></circle>
+          <path d="M17 13c0 2.2-2.2 4-5 4s-5-1.8-5-4"></path>
+          <circle cx="9.5" cy="11" r="1" fill="currentColor"></circle>
+          <circle cx="14.5" cy="11" r="1" fill="currentColor"></circle>
+        </svg>
+        <span>Reddit</span>
+      </button>
+      <button type="button" class="tab-item" data-tab="settings" onclick="switchTab('settings')">
+        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <circle cx="12" cy="12" r="3"></circle>
+          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+        </svg>
+        <span>Réglages</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- ================= VISIONNEUSE PLEIN ÉCRAN ================= -->
+  <div id="media-viewer">
+    <div class="viewer-top">
+      <button type="button" class="icon-btn" onclick="closeMediaViewer()">Fermer</button>
+      <div id="viewer-title" style="font-size:14px; font-weight:600; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
+      <button type="button" class="icon-btn" onclick="openSingleMediaOptions()">Options</button>
+    </div>
+    <div class="viewer-stage" id="viewer-stage">
+      <img id="viewer-img" style="display:none;" alt="" />
+      <video id="viewer-video" style="display:none;" controls playsinline></video>
+    </div>
+  </div>
+
+  <!-- ================= DIAPORAMA STYLE STORIES ================= -->
+  <div id="slideshow-viewer">
+    <div class="story-bars" id="story-bars"></div>
+    <div class="story-header">
+      <span id="story-label" style="font-size:13px; font-weight:600;"></span>
+      <button type="button" class="icon-btn" style="height:30px; font-size:12px;" onclick="stopSlideshow()">Quitter</button>
+    </div>
+    <div class="story-stage" id="story-stage">
+      <div class="story-tap-left" onclick="prevStory()"></div>
+      <div class="story-tap-right" onclick="nextStory()"></div>
+      <img id="story-img" style="display:none;" alt="" />
+      <video id="story-video" style="display:none;" playsinline></video>
+    </div>
+  </div>
+
+  <!-- ================= LECTEUR D'APPLICATION HTML PLEIN ÉCRAN ================= -->
+  <div id="html-runner">
+    <button type="button" class="runner-close-pill" onclick="closeHtmlRunner()">Fermer l'app</button>
+    <iframe id="html-iframe"></iframe>
+  </div>
+
+  <!-- ================= MODALE GÉNÉRIQUE ================= -->
+  <div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this) closeModal()">
+    <div class="modal-sheet" id="modal-content"></div>
+  </div>
+
+  <!-- Inputs cachés -->
+  <input type="file" id="media-file-input" multiple accept="image/*,video/*" style="display:none;" />
+  <input type="file" id="reddit-file-input" multiple accept="image/*,video/*" style="display:none;" />
+  <input type="file" id="html-file-input" multiple accept=".html,.htm" style="display:none;" />
+  <input type="file" id="zip-file-input" accept=".zip" style="display:none;" />
+
   <script>
-    let appState = {
-      pin: localStorage.getItem('calculathor_pin') || '0507',
-      enteredPin: '',
-      currentFolderId: null,
-      isSelectMode: false,
-      selectedItems: new Set(),
-      currentFolderMediaKeys: [],
-      objectUrlMap: new Map(),
-      folders: [],
-      db: null
-    };
+    /* =====================================================================
+       1. CODE SECRET (PAR DÉFAUT 0507)
+    ===================================================================== */
+    const PIN_STORAGE_KEY = 'vault_secret_pin_v1';
+    if (!localStorage.getItem(PIN_STORAGE_KEY)) {
+      localStorage.setItem(PIN_STORAGE_KEY, '0507');
+    }
 
-    const imageExtensions = ['jpg', 'jpeg', 'png', 'webp', 'gif', 'bmp', 'svg'];
-    const videoExtensions = ['mp4', 'mkv', 'm4v', 'avi', 'mov', 'webm'];
+    let enteredPin = '';
+    const lockScreen = document.getElementById('lock-screen');
+    const pinDots = document.getElementById('pin-dots').children;
 
-    function getMimeType(fileName) {
-      const ext = fileName.split('.').pop().toLowerCase();
-      if (imageExtensions.includes(ext)) {
-        return ext === 'svg' ? 'image/svg+xml' : `image/${ext === 'jpg' ? 'jpeg' : ext}`;
+    function updatePinDots() {
+      for (let i = 0; i < 4; i++) {
+        pinDots[i].classList.toggle('filled', i < enteredPin.length);
       }
-      if (videoExtensions.includes(ext)) {
-        return `video/${ext === 'mov' ? 'quicktime' : (ext === 'mkv' || ext === 'm4v' || ext === 'avi' ? 'mp4' : ext)}`;
-      }
-      return 'application/octet-stream';
     }
 
-    function getExtensionFromItem(item) {
-      if (item.name && item.name.includes('.')) {
-        const parts = item.name.split('.');
-        const ext = parts[parts.length - 1].toLowerCase();
-        if (ext && ext.length <= 5) return ext;
-      }
-      const sub = (item.type || '').split('/')[1] || 'bin';
-      return sub.split(';')[0] || 'bin';
+    function lockApp() {
+      enteredPin = '';
+      updatePinDots();
+      lockScreen.classList.remove('hidden');
+      stopSlideshow();
+      closeMediaViewer();
     }
 
-    function clearObjectUrls() {
-      appState.objectUrlMap.forEach(url => URL.revokeObjectURL(url));
-      appState.objectUrlMap.clear();
-    }
-
-    function initDatabase() {
-      return new Promise((resolve, reject) => {
-        const request = indexedDB.open('CalculathorDB', 2);
-        request.onupgradeneeded = (e) => {
-          const db = e.target.result;
-          if (!db.objectStoreNames.contains('media')) {
-            const store = db.createObjectStore('media', { keyPath: 'id' });
-            store.createIndex('folderId', 'folderId', { unique: false });
-          }
-        };
-        request.onsuccess = (e) => {
-          appState.db = e.target.result;
-          resolve();
-        };
-        request.onerror = (e) => reject(e);
-      });
-    }
-
-    function saveMediaToDB(mediaItem) {
-      return new Promise((resolve, reject) => {
-        const tx = appState.db.transaction('media', 'readwrite');
-        const store = tx.objectStore('media');
-        store.put(mediaItem);
-        tx.oncomplete = () => resolve();
-        tx.onerror = (e) => reject(e);
-      });
-    }
-
-    function getMediaMetadataInFolder(folderId) {
-      return new Promise((resolve, reject) => {
-        if (!folderId) return resolve([]);
-        const tx = appState.db.transaction('media', 'readonly');
-        const store = tx.objectStore('media');
-        const index = store.index('folderId');
-        const request = index.openCursor(IDBKeyRange.only(folderId));
-        const items = [];
-
-        request.onsuccess = (e) => {
-          const cursor = e.target.result;
-          if (cursor) {
-            const { id, folderId, name, type, createdAt, blob } = cursor.value;
-            items.push({ id, folderId, name, type, createdAt, blob });
-            cursor.continue();
+    document.querySelectorAll('.key-btn[data-key]').forEach(btn => {
+      btn.addEventListener('click', function () {
+        if (enteredPin.length >= 4) return;
+        enteredPin += this.getAttribute('data-key');
+        updatePinDots();
+        if (enteredPin.length === 4) {
+          const validPin = localStorage.getItem(PIN_STORAGE_KEY) || '0507';
+          if (enteredPin === validPin) {
+            setTimeout(() => {
+              lockScreen.classList.add('hidden');
+              enteredPin = '';
+              updatePinDots();
+            }, 100);
           } else {
-            resolve(items);
+            const dotsEl = document.getElementById('pin-dots');
+            dotsEl.classList.add('shake');
+            setTimeout(() => {
+              dotsEl.classList.remove('shake');
+              enteredPin = '';
+              updatePinDots();
+            }, 400);
+          }
+        }
+      });
+    });
+
+    document.getElementById('key-del').addEventListener('click', () => {
+      enteredPin = enteredPin.slice(0, -1);
+      updatePinDots();
+    });
+
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) lockApp();
+    });
+
+    /* =====================================================================
+       2. BASE DE DONNÉES INDEXEDDB
+    ===================================================================== */
+    let db;
+    const DB_NAME = 'VaultMediaDB';
+    const DB_VERSION = 1;
+
+    function initDB() {
+      return new Promise((resolve, reject) => {
+        const req = indexedDB.open(DB_NAME, DB_VERSION);
+        req.onupgradeneeded = e => {
+          const d = e.target.result;
+          if (!d.objectStoreNames.contains('folders')) {
+            d.createObjectStore('folders', { keyPath: 'id' });
+          }
+          if (!d.objectStoreNames.contains('media')) {
+            const mStore = d.createObjectStore('media', { keyPath: 'id' });
+            mStore.createIndex('folderId', 'folderId', { unique: false });
+          }
+          if (!d.objectStoreNames.contains('htmlApps')) {
+            d.createObjectStore('htmlApps', { keyPath: 'id' });
           }
         };
-        request.onerror = (e) => reject(e);
+        req.onsuccess = e => {
+          db = e.target.result;
+          resolve(db);
+        };
+        req.onerror = e => reject(e);
       });
     }
 
-    function getAllMediaFromDB() {
-      return new Promise((resolve, reject) => {
-        const tx = appState.db.transaction('media', 'readonly');
-        const store = tx.objectStore('media');
-        const request = store.getAll();
-        request.onsuccess = () => resolve(request.result || []);
-        request.onerror = (e) => reject(e);
+    function dbGetAll(storeName) {
+      return new Promise(resolve => {
+        const tx = db.transaction(storeName, 'readonly');
+        const req = tx.objectStore(storeName).getAll();
+        req.onsuccess = () => resolve(req.result || []);
       });
     }
 
-    function countMediaInFolder(folderId) {
-      return new Promise((resolve) => {
-        const tx = appState.db.transaction('media', 'readonly');
-        const store = tx.objectStore('media');
-        const index = store.index('folderId');
-        const request = index.count(IDBKeyRange.only(folderId));
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = () => resolve(0);
+    function dbGetByIndex(storeName, indexName, val) {
+      return new Promise(resolve => {
+        const tx = db.transaction(storeName, 'readonly');
+        const idx = tx.objectStore(storeName).index(indexName);
+        const req = idx.getAll(val);
+        req.onsuccess = () => resolve(req.result || []);
       });
     }
 
-    function getMediaItemBlob(id) {
-      return new Promise((resolve, reject) => {
-        const tx = appState.db.transaction('media', 'readonly');
-        const store = tx.objectStore('media');
-        const request = store.get(id);
-        request.onsuccess = () => resolve(request.result);
-        request.onerror = (e) => reject(e);
-      });
-    }
-
-    function deleteMediaFromDB(id) {
-      return new Promise((resolve, reject) => {
-        const tx = appState.db.transaction('media', 'readwrite');
-        const store = tx.objectStore('media');
-        store.delete(id);
+    function dbPut(storeName, item) {
+      return new Promise(resolve => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).put(item);
         tx.oncomplete = () => resolve();
-        tx.onerror = (e) => reject(e);
       });
     }
 
-    function loadFolders() {
-      const saved = localStorage.getItem('calculathor_folders');
-      if (saved) {
-        appState.folders = JSON.parse(saved);
-      } else {
-        appState.folders = [
-          { id: 'f_default', name: 'Galerie Principale', parentId: null }
-        ];
-        saveFolders();
+    function dbDelete(storeName, id) {
+      return new Promise(resolve => {
+        const tx = db.transaction(storeName, 'readwrite');
+        tx.objectStore(storeName).delete(id);
+        tx.oncomplete = () => resolve();
+      });
+    }
+
+    /* =====================================================================
+       3. NAVIGATION & RETOUR SWIPE BORD GAUCHE
+    ===================================================================== */
+    let currentTab = 'folders';
+    let currentFolderId = null;
+    let currentFolderName = '';
+    let folderMediaList = [];
+    let selectionMode = false;
+    let selectedMediaIds = new Set();
+    let activeSingleMedia = null;
+    let pendingRedditFiles = [];
+    let currentRunnerBlobUrl = null;
+
+    let edgeTouchStartX = 0;
+    let edgeTouchStartY = 0;
+    document.addEventListener('touchstart', e => {
+      if (e.touches.length === 1) {
+        edgeTouchStartX = e.touches[0].clientX;
+        edgeTouchStartY = e.touches[0].clientY;
       }
-    }
+    }, { passive: true });
 
-    function saveFolders() {
-      localStorage.setItem('calculathor_folders', JSON.stringify(appState.folders));
-    }
-
-    function pressDigit(digit) {
-      if (appState.enteredPin.length < 4) {
-        appState.enteredPin += digit;
-        updatePinDisplay();
-        if (appState.enteredPin.length === 4) {
-          setTimeout(validatePin, 150);
+    document.addEventListener('touchend', e => {
+      if (edgeTouchStartX <= 28 && e.changedTouches.length === 1) {
+        const dx = e.changedTouches[0].clientX - edgeTouchStartX;
+        const dy = Math.abs(e.changedTouches[0].clientY - edgeTouchStartY);
+        if (dx > 75 && dy < 60) {
+          if (document.getElementById('media-viewer').classList.contains('active')) {
+            closeMediaViewer();
+          } else if (currentTab === 'folders' && currentFolderId) {
+            exitFolder();
+          }
         }
       }
+      edgeTouchStartX = 999;
+    }, { passive: true });
+
+    function switchTab(tab) {
+      if (selectionMode) cancelSelection();
+      currentTab = tab;
+      currentFolderId = null;
+      document.querySelectorAll('.tab-item').forEach(el => {
+        el.classList.toggle('active', el.dataset.tab === tab);
+      });
+      renderView();
     }
 
-    function clearPin() {
-      appState.enteredPin = '';
-      updatePinDisplay();
-    }
+    async function renderView() {
+      const headerLeft = document.getElementById('header-left');
+      const headerTitle = document.getElementById('header-title');
+      const headerRight = document.getElementById('header-right');
+      const mainView = document.getElementById('main-view');
 
-    function updatePinDisplay() {
-      const dots = document.querySelectorAll('#pinDots div');
-      dots.forEach((dot, idx) => {
-        if (idx < appState.enteredPin.length) {
-          dot.className = 'w-4 h-4 rounded-full bg-indigo-500 border-2 border-indigo-400 shadow-md shadow-indigo-500/50 scale-110 transition-all duration-200';
+      headerLeft.innerHTML = '';
+      headerRight.innerHTML = '';
+
+      if (currentTab === 'folders') {
+        if (!currentFolderId) {
+          headerTitle.textContent = 'Dossiers';
+          headerLeft.innerHTML = `
+            <button type="button" class="icon-btn" onclick="openSlideshowSetup()" title="Diaporama">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
+              <span>Diapo</span>
+            </button>`;
+          headerRight.innerHTML = `
+            <button type="button" class="icon-btn primary circle" onclick="promptCreateFolder()">+</button>`;
+          await renderFoldersList(mainView);
         } else {
-          dot.className = 'w-4 h-4 rounded-full border-2 border-slate-700 transition-all duration-200';
-        }
-      });
-    }
-
-    function validatePin() {
-      const activePin = localStorage.getItem('calculathor_pin') || appState.pin;
-      if (appState.enteredPin === activePin) {
-        document.getElementById('lockScreen').classList.add('opacity-0', 'pointer-events-none');
-        setTimeout(() => {
-          document.getElementById('lockScreen').style.display = 'none';
-          document.getElementById('vaultScreen').classList.remove('hidden');
-          document.getElementById('vaultScreen').classList.add('flex');
-          renderVault();
-        }, 300);
-      } else {
-        showToast('Code PIN incorrect');
-        const dotsContainer = document.getElementById('pinDots');
-        dotsContainer.classList.add('animate-bounce');
-        setTimeout(() => dotsContainer.classList.remove('animate-bounce'), 500);
-        clearPin();
-      }
-    }
-
-    async function renderVault() {
-      clearObjectUrls();
-      loadFolders();
-      
-      const isRoot = (appState.currentFolderId === null);
-      const currentFolder = appState.folders.find(f => f.id === appState.currentFolderId);
-      
-      document.getElementById('currentFolderName').innerText = isRoot ? 'Mes Dossiers' : currentFolder.name;
-      document.getElementById('backFolderBtn').style.display = isRoot ? 'none' : 'block';
-      document.getElementById('selectToggleBtn').style.display = isRoot ? 'none' : 'flex';
-
-      if (isRoot && appState.isSelectMode) {
-        toggleSelectMode();
-      }
-
-      const subFolders = appState.folders.filter(f => f.parentId === appState.currentFolderId);
-      const foldersGrid = document.getElementById('foldersGrid');
-      foldersGrid.innerHTML = '';
-
-      if (subFolders.length === 0) {
-        document.getElementById('foldersSection').style.display = 'none';
-      } else {
-        document.getElementById('foldersSection').style.display = 'block';
-        for (let folder of subFolders) {
-          const itemCount = await countMediaInFolder(folder.id);
-          const card = document.createElement('div');
-          card.className = 'bg-slate-900 border border-slate-800/80 hover:border-slate-700 rounded-2xl p-4 flex flex-col justify-between cursor-pointer active:scale-95 transition-all shadow-lg group relative';
-          card.onclick = () => openFolder(folder.id);
-          
-          const isDefault = (folder.id === 'f_default');
-          card.innerHTML = `
-            <div class="flex items-center justify-between mb-3">
-              <div class="w-10 h-10 rounded-xl bg-indigo-600/15 border border-indigo-500/20 text-indigo-400 flex items-center justify-center text-lg">
-                <i class="fa-solid fa-folder"></i>
-              </div>
-              ${!isDefault ? `
-                <button onclick="event.stopPropagation(); deleteFolder('${folder.id}')" class="text-slate-600 hover:text-rose-400 p-2 rounded-lg transition-colors">
-                  <i class="fa-solid fa-trash text-xs"></i>
-                </button>
-              ` : ''}
-            </div>
-            <div>
-              <span class="text-xs font-bold text-slate-100 truncate block">${folder.name}</span>
-              <span class="text-[10px] font-medium text-slate-500">${itemCount} fichier(s)</span>
-            </div>
-          `;
-          foldersGrid.appendChild(card);
-        }
-      }
-
-      const filesSection = document.getElementById('filesSection');
-      const filesGrid = document.getElementById('filesGrid');
-      filesGrid.innerHTML = '';
-
-      let mediaItems = [];
-      if (!isRoot) {
-        filesSection.classList.remove('hidden');
-        mediaItems = await getMediaMetadataInFolder(appState.currentFolderId);
-        appState.currentFolderMediaKeys = mediaItems.map(m => m.id);
-
-        mediaItems.forEach(item => {
-          let objectUrl = '';
-          if (item.blob) {
-            objectUrl = URL.createObjectURL(item.blob);
-            appState.objectUrlMap.set(item.id, objectUrl);
+          headerTitle.textContent = currentFolderName;
+          if (selectionMode) {
+            headerLeft.innerHTML = `<button type="button" class="icon-btn" onclick="cancelSelection()">Annuler</button>`;
+            headerRight.innerHTML = `<span style="font-size:13px; color:var(--text-dim);">${selectedMediaIds.size} sélect.</span>`;
+          } else {
+            headerLeft.innerHTML = `<button type="button" class="icon-btn" onclick="exitFolder()">‹ Dossiers</button>`;
+            headerRight.innerHTML = `<button type="button" class="icon-btn primary circle" onclick="document.getElementById('media-file-input').click()">+</button>`;
           }
+          await renderFolderMedia(mainView);
+        }
+      } else if (currentTab === 'html') {
+        headerTitle.textContent = 'Applications HTML';
+        headerRight.innerHTML = `<button type="button" class="icon-btn primary circle" onclick="document.getElementById('html-file-input').click()">+</button>`;
+        await renderHtmlApps(mainView);
+      } else if (currentTab === 'reddit') {
+        headerTitle.textContent = 'Reddit';
+        renderRedditTab(mainView);
+      } else if (currentTab === 'settings') {
+        headerTitle.textContent = 'Réglages';
+        renderSettingsTab(mainView);
+      }
+    }
 
-          const card = document.createElement('div');
-          const isSelected = appState.selectedItems.has(item.id);
-          
-          card.id = `media-card-${item.id}`;
-          card.className = `media-card relative aspect-square rounded-2xl overflow-hidden bg-slate-900 border border-slate-800/80 cursor-pointer transition-transform duration-100 ${isSelected ? 'is-selected' : ''}`;
+    /* =====================================================================
+       4. DOSSIERS & COUVERTURES
+    ===================================================================== */
+    async function renderFoldersList(container) {
+      const folders = await dbGetAll('folders');
+      folders.sort((a, b) => a.createdAt - b.createdAt);
 
-          let startX = 0, startY = 0, isScrolling = false, pressTimer = null;
+      if (folders.length === 0) {
+        container.innerHTML = `<div class="empty-state">Aucun dossier.<br>Appuyez sur <b>+</b> en haut à droite pour créer votre premier dossier.</div>`;
+        return;
+      }
 
-          card.addEventListener('touchstart', (e) => {
-            isScrolling = false;
-            startX = e.touches[0].clientX;
-            startY = e.touches[0].clientY;
-            
-            pressTimer = setTimeout(() => {
-              if (!isScrolling) {
-                if (!appState.isSelectMode) toggleSelectMode();
-                toggleSelectItem(item.id);
+      let html = `<div class="folders-grid">`;
+      for (const f of folders) {
+        const items = await dbGetByIndex('media', 'folderId', f.id);
+        items.sort((a, b) => a.createdAt - b.createdAt);
+        const coverSrc = items.length > 0 ? items[0].thumb : null;
+        html += `
+          <div class="folder-card" onclick="openFolder('${f.id}', '${escapeHtml(f.name)}')">
+            <div class="folder-cover">
+              ${coverSrc
+                ? `<img src="${coverSrc}" alt="" />`
+                : `<svg class="folder-placeholder" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`
               }
-            }, 450);
-          }, { passive: true });
-
-          card.addEventListener('touchmove', (e) => {
-            const moveX = Math.abs(e.touches[0].clientX - startX);
-            const moveY = Math.abs(e.touches[0].clientY - startY);
-            if (moveX > 8 || moveY > 8) {
-              isScrolling = true;
-              clearTimeout(pressTimer);
-            }
-          }, { passive: true });
-
-          card.addEventListener('touchend', () => clearTimeout(pressTimer));
-
-          card.onclick = () => {
-            if (appState.isSelectMode) {
-              toggleSelectItem(item.id);
-            } else {
-              openMediaViewer(item.id);
-            }
-          };
-
-          const isVideo = item.type && item.type.startsWith('video');
-          card.innerHTML = `
-            ${isVideo ? 
-              `<video src="${objectUrl}#t=0.1" class="w-full h-full object-cover pointer-events-none" preload="metadata" muted playsinline></video>
-               <div class="absolute inset-0 bg-black/20 flex items-center justify-center pointer-events-none">
-                 <i class="fa-solid fa-circle-play text-white/80 text-lg"></i>
-               </div>` : 
-              `<img src="${objectUrl}" class="w-full h-full object-cover pointer-events-none" loading="lazy">`
-            }
-            <div class="select-badge absolute top-2 right-2 w-5 h-5 rounded-full border-2 border-white/80 bg-black/40 flex items-center justify-center transition-all">
-              <i class="select-icon fa-solid fa-check text-[10px] text-white ${isSelected ? 'opacity-100' : 'opacity-0'}"></i>
             </div>
-          `;
-          filesGrid.appendChild(card);
-        });
-      } else {
-        filesSection.classList.add('hidden');
-      }
-
-      if (isRoot) {
-        document.getElementById('itemCountLabel').innerText = `${subFolders.length} dossier(s)`;
-        document.getElementById('emptyVaultNotice').style.display = (subFolders.length === 0) ? 'flex' : 'none';
-        document.getElementById('emptyNoticeText').innerText = "Aucun dossier créé";
-      } else {
-        document.getElementById('itemCountLabel').innerText = `${mediaItems.length} photo(s) / vidéo(s)`;
-        document.getElementById('emptyVaultNotice').style.display = (mediaItems.length === 0) ? 'flex' : 'none';
-        document.getElementById('emptyNoticeText').innerText = "Ce dossier est vide";
-      }
-    }
-
-    function openFolder(folderId) {
-      appState.currentFolderId = folderId;
-      appState.selectedItems.clear();
-      renderVault();
-    }
-
-    function toggleSelectMode() {
-      appState.isSelectMode = !appState.isSelectMode;
-      appState.selectedItems.clear();
-      
-      document.getElementById('selectActionBar').style.display = appState.isSelectMode ? 'flex' : 'none';
-      document.getElementById('selectToggleBtn').classList.toggle('bg-indigo-600', appState.isSelectMode);
-      document.getElementById('selectToggleBtn').classList.toggle('text-white', appState.isSelectMode);
-
-      document.querySelectorAll('.media-card').forEach(card => {
-        card.classList.remove('is-selected');
-        const icon = card.querySelector('.select-icon');
-        if (icon) icon.classList.add('opacity-0');
-      });
-      document.getElementById('selectedCount').innerText = '0';
-    }
-
-    function toggleSelectItem(id) {
-      const card = document.getElementById(`media-card-${id}`);
-      if (appState.selectedItems.has(id)) {
-        appState.selectedItems.delete(id);
-        if (card) {
-          card.classList.remove('is-selected');
-          const icon = card.querySelector('.select-icon');
-          if (icon) icon.classList.add('opacity-0');
-        }
-      } else {
-        appState.selectedItems.add(id);
-        if (card) {
-          card.classList.add('is-selected');
-          const icon = card.querySelector('.select-icon');
-          if (icon) icon.classList.remove('opacity-0');
-        }
-      }
-      document.getElementById('selectedCount').innerText = appState.selectedItems.size;
-    }
-
-    function selectAllItems() {
-      appState.currentFolderMediaKeys.forEach(id => {
-        appState.selectedItems.add(id);
-        const card = document.getElementById(`media-card-${id}`);
-        if (card) {
-          card.classList.add('is-selected');
-          const icon = card.querySelector('.select-icon');
-          if (icon) icon.classList.remove('opacity-0');
-        }
-      });
-      document.getElementById('selectedCount').innerText = appState.selectedItems.size;
-    }
-
-    // Enregistrer les médias sélectionnés sur le téléphone (Galerie / Fichiers)
-    async function saveSelectedToDevice() {
-      if (appState.selectedItems.size === 0) return;
-
-      const ids = Array.from(appState.selectedItems);
-      showProgressModal('Préparation...', `0 / ${ids.length}`);
-
-      const filesToShare = [];
-      const records = [];
-
-      try {
-        for (let i = 0; i < ids.length; i++) {
-          const item = await getMediaItemBlob(ids[i]);
-          if (item && item.blob) {
-            const ext = getExtensionFromItem(item);
-            const cleanName = item.name && item.name.includes('.') ? item.name : `${item.id}.${ext}`;
-            const mimeType = item.type || getMimeType(cleanName);
-            const fileObj = new File([item.blob], cleanName, { type: mimeType });
-            filesToShare.push(fileObj);
-            records.push({ name: cleanName, blob: item.blob });
-          }
-          updateProgressModal(((i + 1) / ids.length) * 60, `${i + 1} / ${ids.length}`);
-        }
-
-        if (filesToShare.length === 0) {
-          hideProgressModal();
-          showToast('Aucun fichier à enregistrer');
-          return;
-        }
-
-        // Partage natif mobile (permet "Enregistrer l'image / la vidéo" sur iOS/Android)
-        if (navigator.canShare && navigator.canShare({ files: filesToShare })) {
-          hideProgressModal();
-          try {
-            await navigator.share({
-              files: filesToShare,
-              title: 'Médias Calculathor'
-            });
-            showToast('Enregistrement / partage effectué');
-            if (appState.isSelectMode) toggleSelectMode();
-            return;
-          } catch (shareErr) {
-            if (shareErr && shareErr.name === 'AbortError') {
-              showToast('Enregistrement annulé');
-              return;
-            }
-            // Si le partage échoue pour une autre raison, bascule vers téléchargement direct
-          }
-        }
-
-        // Repli téléchargement direct sur l'appareil
-        for (let i = 0; i < records.length; i++) {
-          const rec = records[i];
-          const url = URL.createObjectURL(rec.blob);
-          const a = document.createElement('a');
-          a.href = url;
-          a.download = rec.name;
-          document.body.appendChild(a);
-          a.click();
-          document.body.removeChild(a);
-          setTimeout(() => URL.revokeObjectURL(url), 1500);
-          updateProgressModal(60 + (((i + 1) / records.length) * 40), `Téléchargement ${i + 1} / ${records.length}`);
-          await new Promise(r => setTimeout(r, 120));
-        }
-
-        hideProgressModal();
-        showToast(`${records.length} fichier(s) enregistré(s)`);
-        if (appState.isSelectMode) toggleSelectMode();
-      } catch (err) {
-        console.error(err);
-        hideProgressModal();
-        showToast('Erreur lors de l\'enregistrement');
-      }
-    }
-
-    async function deleteSelectedItems() {
-      if (appState.selectedItems.size === 0) return;
-      
-      const itemsToDelete = Array.from(appState.selectedItems);
-      showProgressModal('Suppression...', '0 / ' + itemsToDelete.length);
-
-      let completed = 0;
-      for (let id of itemsToDelete) {
-        await deleteMediaFromDB(id);
-        completed++;
-        updateProgressModal((completed / itemsToDelete.length) * 100, `${completed} / ${itemsToDelete.length}`);
-      }
-
-      hideProgressModal();
-      showToast(`${completed} élément(s) supprimé(s)`);
-      appState.selectedItems.clear();
-      if (appState.isSelectMode) toggleSelectMode();
-      renderVault();
-    }
-
-    function moveSelectedItems() {
-      if (appState.selectedItems.size === 0) return;
-      const targetList = document.getElementById('targetFoldersList');
-      targetList.innerHTML = '';
-      
-      appState.folders.forEach(f => {
-        if (f.id !== appState.currentFolderId) {
-          targetList.innerHTML += `
-            <div onclick="executeMove('${f.id}')" class="p-3 bg-slate-950 border border-slate-800 rounded-xl text-xs font-semibold text-slate-200 cursor-pointer hover:border-indigo-500">
-              📁 ${f.name}
+            <div class="folder-info">
+              <div class="folder-name">${escapeHtml(f.name)}</div>
+              <button type="button" class="folder-more" onclick="event.stopPropagation(); openFolderMenu('${f.id}', '${escapeHtml(f.name)}')">•••</button>
             </div>
-          `;
-        }
+          </div>`;
+      }
+      html += `</div>`;
+      container.innerHTML = html;
+    }
+
+    function promptCreateFolder() {
+      openModal(`
+        <h3 class="modal-title">Nouveau dossier</h3>
+        <input type="text" id="new-folder-name" class="form-input" placeholder="Nom du dossier (ex: Dossier 1)" />
+        <button type="button" class="sheet-btn primary" onclick="confirmCreateFolder()">Créer</button>
+        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
+      `);
+      setTimeout(() => document.getElementById('new-folder-name')?.focus(), 100);
+    }
+
+    async function confirmCreateFolder() {
+      const input = document.getElementById('new-folder-name');
+      const name = (input.value || '').trim();
+      if (!name) return;
+      await dbPut('folders', {
+        id: 'fld_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+        name,
+        createdAt: Date.now()
       });
-      openModal('moveItemsModal');
+      closeModal();
+      renderView();
     }
 
-    async function executeMove(targetFolderId) {
-      closeModal('moveItemsModal');
-      const itemsToMove = Array.from(appState.selectedItems);
-      showProgressModal('Déplacement...', '0 / ' + itemsToMove.length);
+    function openFolderMenu(id, name) {
+      openModal(`
+        <h3 class="modal-title">${name}</h3>
+        <button type="button" class="sheet-btn" onclick="promptRenameFolder('${id}', '${name}')">Renommer le dossier</button>
+        <button type="button" class="sheet-btn danger" onclick="deleteFolder('${id}')">Supprimer le dossier</button>
+        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
+      `);
+    }
 
-      let completed = 0;
-      for (let id of itemsToMove) {
-        const item = await getMediaItemBlob(id);
-        if (item) {
-          item.folderId = targetFolderId;
-          await saveMediaToDB(item);
-        }
-        completed++;
-        updateProgressModal((completed / itemsToMove.length) * 100, `${completed} / ${itemsToMove.length}`);
+    function promptRenameFolder(id, oldName) {
+      openModal(`
+        <h3 class="modal-title">Renommer le dossier</h3>
+        <input type="text" id="rename-folder-input" class="form-input" value="${oldName}" />
+        <button type="button" class="sheet-btn primary" onclick="confirmRenameFolder('${id}')">Enregistrer</button>
+        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
+      `);
+    }
+
+    async function confirmRenameFolder(id) {
+      const val = document.getElementById('rename-folder-input').value.trim();
+      if (!val) return;
+      const folders = await dbGetAll('folders');
+      const f = folders.find(x => x.id === id);
+      if (f) {
+        f.name = val;
+        await dbPut('folders', f);
       }
-
-      hideProgressModal();
-      showToast(`${completed} élément(s) déplacé(s)`);
-      appState.selectedItems.clear();
-      if (appState.isSelectMode) toggleSelectMode();
-      renderVault();
+      closeModal();
+      renderView();
     }
 
-    function triggerFileInput() {
-      if (!document.getElementById('fabMenu').classList.contains('hidden')) {
-        toggleFabMenu();
+    async function deleteFolder(id) {
+      const items = await dbGetByIndex('media', 'folderId', id);
+      for (const item of items) {
+        await dbDelete('media', item.id);
       }
-      const input = document.getElementById('mediaFileInput');
-      input.value = '';
-      input.click();
+      await dbDelete('folders', id);
+      closeModal();
+      renderView();
     }
 
-    async function processZipFile(zipFile, targetFolderId) {
-      try {
-        const zip = await JSZip.loadAsync(zipFile);
-        const entries = [];
-
-        zip.forEach((relativePath, file) => {
-          if (!file.dir) {
-            const mimeType = getMimeType(relativePath);
-            if (mimeType && mimeType !== 'application/octet-stream') {
-              entries.push({ relativePath, file, mimeType });
-            }
-          }
-        });
-
-        if (entries.length === 0) {
-          showToast('Aucun média lisible dans le ZIP');
-          return 0;
-        }
-
-        showProgressModal('Extraction ZIP...', `0 / ${entries.length}`);
-
-        let count = 0;
-        for (const entry of entries) {
-          const blob = await entry.file.async('blob');
-          const fileName = entry.relativePath.split('/').pop();
-          const mediaItem = {
-            id: 'm_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
-            folderId: targetFolderId,
-            name: fileName,
-            type: entry.mimeType,
-            blob: blob,
-            createdAt: Date.now()
-          };
-          await saveMediaToDB(mediaItem);
-          count++;
-          updateProgressModal((count / entries.length) * 100, `${count} / ${entries.length}`);
-        }
-        hideProgressModal();
-        return count;
-      } catch (err) {
-        console.error(err);
-        hideProgressModal();
-        showToast('Erreur lors de la décompression');
-        return 0;
-      }
+    function openFolder(id, name) {
+      currentFolderId = id;
+      currentFolderName = name;
+      selectionMode = false;
+      selectedMediaIds.clear();
+      renderView();
     }
 
-    async function handleFileImport(event) {
-      const files = Array.from(event.target.files);
-      if (files.length === 0) return;
+    function exitFolder() {
+      currentFolderId = null;
+      selectionMode = false;
+      selectedMediaIds.clear();
+      document.getElementById('selection-bar').classList.remove('active');
+      renderView();
+    }
 
-      const targetFolderId = appState.currentFolderId || 'f_default';
-      let totalImported = 0;
+    /* =====================================================================
+       5. IMPORT & MINIATURES PHOTOS / VIDÉOS + RENOMMAGE
+    ===================================================================== */
+    function generateVideoThumbnail(file) {
+      return new Promise(resolve => {
+        const video = document.createElement('video');
+        video.preload = 'metadata';
+        video.muted = true;
+        video.playsInline = true;
+        const url = URL.createObjectURL(file);
+        video.src = url;
+        video.onloadeddata = () => {
+          video.currentTime = Math.min(0.2, video.duration || 0);
+        };
+        video.onseeked = () => {
+          const canvas = document.createElement('canvas');
+          const ratio = video.videoWidth / (video.videoHeight || 1);
+          canvas.width = 360;
+          canvas.height = Math.round(360 / (ratio || 1));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
+          URL.revokeObjectURL(url);
+          resolve({ thumb: dataUrl, duration: Math.round(video.duration || 0) });
+        };
+        video.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve({ thumb: '', duration: 0 });
+        };
+      });
+    }
+
+    function generateImageThumbnail(file) {
+      return new Promise(resolve => {
+        const img = new Image();
+        const url = URL.createObjectURL(file);
+        img.onload = () => {
+          const canvas = document.createElement('canvas');
+          const ratio = img.width / (img.height || 1);
+          canvas.width = 360;
+          canvas.height = Math.round(360 / (ratio || 1));
+          const ctx = canvas.getContext('2d');
+          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+          URL.revokeObjectURL(url);
+          resolve(dataUrl);
+        };
+        img.onerror = () => {
+          URL.revokeObjectURL(url);
+          resolve('');
+        };
+        img.src = url;
+      });
+    }
+
+    async function saveFilesToFolder(files, targetFolderId, prefixOverride = null) {
+      const existing = await dbGetByIndex('media', 'folderId', targetFolderId);
+      let indexCounter = existing.length + 1;
 
       for (const file of files) {
-        if (file.name.toLowerCase().endsWith('.zip')) {
-          totalImported += await processZipFile(file, targetFolderId);
+        const isVideo = file.type.startsWith('video/');
+        const ext = (file.name.split('.').pop() || (isVideo ? 'mp4' : 'jpg')).toLowerCase();
+        const cleanBase = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9À-ÿ _-]/g, '').trim();
+        const prefix = prefixOverride || (isVideo ? 'Video' : 'Photo');
+        const finalName = cleanBase && !cleanBase.toLowerCase().startsWith('img_') && !cleanBase.toLowerCase().startsWith('pxl_')
+          ? `${cleanBase}.${ext}`
+          : `${prefix}_${String(indexCounter).padStart(3, '0')}.${ext}`;
+        indexCounter++;
+
+        let thumb = '';
+        let duration = 0;
+        if (isVideo) {
+          const meta = await generateVideoThumbnail(file);
+          thumb = meta.thumb;
+          duration = meta.duration;
         } else {
-          const mimeType = file.type || getMimeType(file.name);
-          const mediaItem = {
-            id: 'm_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9),
+          thumb = await generateImageThumbnail(file);
+        }
+
+        await dbPut('media', {
+          id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          folderId: targetFolderId,
+          name: finalName,
+          type: isVideo ? 'video' : 'image',
+          mime: file.type,
+          blob: file,
+          thumb,
+          duration,
+          createdAt: Date.now() + indexCounter
+        });
+      }
+    }
+
+    document.getElementById('media-file-input').addEventListener('change', async e => {
+      const files = Array.from(e.target.files || []);
+      if (!files.length || !currentFolderId) return;
+      await saveFilesToFolder(files, currentFolderId);
+      e.target.value = '';
+      renderView();
+    });
+
+    async function renderFolderMedia(container) {
+      folderMediaList = await dbGetByIndex('media', 'folderId', currentFolderId);
+      folderMediaList.sort((a, b) => a.createdAt - b.createdAt);
+
+      if (folderMediaList.length === 0) {
+        container.innerHTML = `<div class="empty-state">Ce dossier est vide.<br>Appuyez sur <b>+</b> pour importer des photos ou vidéos.</div>`;
+        return;
+      }
+
+      let html = `<div class="media-grid ${selectionMode ? 'selection-mode' : ''}">`;
+      folderMediaList.forEach((m, idx) => {
+        const isSel = selectedMediaIds.has(m.id);
+        const durText = m.duration ? formatDuration(m.duration) : 'VIDÉO';
+        html += `
+          <div class="media-item ${isSel ? 'selected' : ''}"
+               data-id="${m.id}"
+               ontouchstart="handleMediaTouchStart(event, '${m.id}')"
+               ontouchmove="handleMediaTouchMove(event)"
+               ontouchend="handleMediaTouchEnd(event, '${m.id}', ${idx})">
+            <img src="${m.thumb}" alt="" />
+            <div class="media-name-tag">${escapeHtml(m.name)}</div>
+            ${m.type === 'video' ? `<div class="video-badge">▶ ${durText}</div>` : ''}
+            <div class="select-check">${isSel ? '✓' : ''}</div>
+          </div>`;
+      });
+      html += `</div>`;
+      container.innerHTML = html;
+    }
+
+    /* =====================================================================
+       6. GESTION ANTI-GLISSEMENT (SCROLL TRANQUILLE SANS OUVERTURE)
+    ===================================================================== */
+    let longPressTimer = null;
+    let longPressTriggered = false;
+    let touchStartX = 0;
+    let touchStartY = 0;
+    let isScrollingGesture = false;
+    const SCROLL_THRESHOLD = 12;
+
+    function handleMediaTouchStart(e, id) {
+      if (e.touches.length !== 1) return;
+      longPressTriggered = false;
+      isScrollingGesture = false;
+      touchStartX = e.touches[0].clientX;
+      touchStartY = e.touches[0].clientY;
+
+      longPressTimer = setTimeout(() => {
+        if (!isScrollingGesture) {
+          longPressTriggered = true;
+          if (!selectionMode) {
+            selectionMode = true;
+            selectedMediaIds.clear();
+          }
+          toggleMediaSelection(id);
+        }
+      }, 650);
+    }
+
+    function handleMediaTouchMove(e) {
+      if (e.touches.length !== 1) return;
+      const dx = Math.abs(e.touches[0].clientX - touchStartX);
+      const dy = Math.abs(e.touches[0].clientY - touchStartY);
+      if (dx > SCROLL_THRESHOLD || dy > SCROLL_THRESHOLD) {
+        isScrollingGesture = true;
+        clearTimeout(longPressTimer);
+      }
+    }
+
+    function handleMediaTouchEnd(e, id, idx) {
+      clearTimeout(longPressTimer);
+
+      if (isScrollingGesture) {
+        isScrollingGesture = false;
+        return;
+      }
+
+      if (longPressTriggered) {
+        e.preventDefault();
+        return;
+      }
+
+      if (selectionMode) {
+        e.preventDefault();
+        toggleMediaSelection(id);
+      } else {
+        openMediaViewer(idx);
+      }
+    }
+
+    function toggleMediaSelection(id) {
+      if (selectedMediaIds.has(id)) {
+        selectedMediaIds.delete(id);
+      } else {
+        selectedMediaIds.add(id);
+      }
+      document.getElementById('selection-bar').classList.toggle('active', selectionMode);
+      renderView();
+    }
+
+    function cancelSelection() {
+      selectionMode = false;
+      selectedMediaIds.clear();
+      document.getElementById('selection-bar').classList.remove('active');
+      renderView();
+    }
+
+    async function deleteSelectedMedia() {
+      for (const id of selectedMediaIds) {
+        await dbDelete('media', id);
+      }
+      cancelSelection();
+    }
+
+    async function openBatchTargetModal(actionType) {
+      const folders = await dbGetAll('folders');
+      const targets = folders.filter(f => f.id !== currentFolderId);
+      if (targets.length === 0) {
+        openModal(`<h3 class="modal-title">Aucun autre dossier</h3><p style="text-align:center;color:var(--text-dim);">Créez d'abord un second dossier.</p><button type="button" class="sheet-btn" onclick="closeModal()">Fermer</button>`);
+        return;
+      }
+      let btns = targets.map(f =>
+        `<button type="button" class="sheet-btn" onclick="executeBatchAction('${actionType}', '${f.id}')">${escapeHtml(f.name)}</button>`
+      ).join('');
+      openModal(`
+        <h3 class="modal-title">${actionType === 'move' ? 'Déplacer vers' : 'Copier vers'}</h3>
+        ${btns}
+        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
+      `);
+    }
+
+    async function executeBatchAction(actionType, targetFolderId) {
+      for (const id of selectedMediaIds) {
+        const item = folderMediaList.find(m => m.id === id);
+        if (!item) continue;
+        if (actionType === 'move') {
+          item.folderId = targetFolderId;
+          await dbPut('media', item);
+        } else {
+          await dbPut('media', {
+            ...item,
+            id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
             folderId: targetFolderId,
-            name: file.name,
-            type: mimeType,
-            blob: file,
             createdAt: Date.now()
-          };
-          await saveMediaToDB(mediaItem);
-          totalImported++;
+          });
         }
       }
-
-      showToast(`Terminé: ${totalImported} fichier(s) importé(s)`);
-      renderVault();
+      closeModal();
+      cancelSelection();
     }
 
-    function openCreateFolderModal() {
-      toggleFabMenu();
-      document.getElementById('folderNameInput').value = '';
-      openModal('createFolderModal');
-    }
+    /* =====================================================================
+       7. VISIONNEUSE PLEIN ÉCRAN
+    ===================================================================== */
+    let currentViewerUrl = null;
+    let imgScale = 1, imgPanX = 0, imgPanY = 0;
+    let initialPinchDist = 0, initialScale = 1;
+    let panStartX = 0, panStartY = 0, swipeDownStartY = 0;
 
-    function submitCreateFolder() {
-      const name = document.getElementById('folderNameInput').value.trim();
-      if (!name) return;
-
-      appState.folders.push({
-        id: 'f_' + Date.now(),
-        name: name,
-        parentId: appState.currentFolderId
-      });
-      saveFolders();
-      closeModal('createFolderModal');
-      showToast('Dossier créé');
-      renderVault();
-    }
-
-    async function deleteFolder(folderId) {
-      appState.folders = appState.folders.filter(f => f.id !== folderId);
-      saveFolders();
-      const items = await getMediaMetadataInFolder(folderId);
-      for (let item of items) {
-        await deleteMediaFromDB(item.id);
-      }
-      showToast('Dossier supprimé');
-      renderVault();
-    }
-
-    // Media Viewer
-    async function openMediaViewer(id) {
-      const item = await getMediaItemBlob(id);
+    function openMediaViewer(index) {
+      const item = folderMediaList[index];
       if (!item) return;
+      activeSingleMedia = item;
 
-      const container = document.getElementById('viewerContainer');
-      const url = URL.createObjectURL(item.blob);
-      const isVideo = item.type && item.type.startsWith('video');
+      const viewer = document.getElementById('media-viewer');
+      const imgEl = document.getElementById('viewer-img');
+      const vidEl = document.getElementById('viewer-video');
+      document.getElementById('viewer-title').textContent = item.name;
 
-      container.innerHTML = isVideo ? 
-        `<video src="${url}" controls autoplay class="w-full h-full object-contain m-0 p-0"></video>` : 
-        `<img src="${url}" class="w-full h-full object-contain m-0 p-0 block">`;
+      if (currentViewerUrl) URL.revokeObjectURL(currentViewerUrl);
+      currentViewerUrl = URL.createObjectURL(item.blob);
 
-      openModal('mediaViewerModal');
+      imgScale = 1; imgPanX = 0; imgPanY = 0;
+      imgEl.style.transform = `translate(0px, 0px) scale(1)`;
+
+      if (item.type === 'video') {
+        imgEl.style.display = 'none';
+        vidEl.style.display = 'block';
+        vidEl.src = currentViewerUrl;
+        vidEl.play().catch(() => {});
+      } else {
+        vidEl.pause();
+        vidEl.style.display = 'none';
+        imgEl.style.display = 'block';
+        imgEl.src = currentViewerUrl;
+      }
+
+      viewer.classList.add('active');
     }
 
     function closeMediaViewer() {
-      document.getElementById('viewerContainer').innerHTML = '';
-      closeModal('mediaViewerModal');
+      const viewer = document.getElementById('media-viewer');
+      const vidEl = document.getElementById('viewer-video');
+      vidEl.pause();
+      vidEl.src = '';
+      viewer.classList.remove('active');
+      if (currentViewerUrl) {
+        URL.revokeObjectURL(currentViewerUrl);
+        currentViewerUrl = null;
+      }
     }
 
-    // Slideshow Engine
-    let slideshowState = {
-      queue: [],
-      currentIndex: 0,
-      timer: null
-    };
+    const stageEl = document.getElementById('viewer-stage');
+    stageEl.addEventListener('touchstart', e => {
+      if (e.touches.length === 2) {
+        initialPinchDist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        initialScale = imgScale;
+      } else if (e.touches.length === 1) {
+        panStartX = e.touches[0].clientX - imgPanX;
+        panStartY = e.touches[0].clientY - imgPanY;
+        swipeDownStartY = e.touches[0].clientY;
+      }
+    }, { passive: true });
 
-    function openSlideshowModal() {
-      const list = document.getElementById('slideshowFoldersList');
-      list.innerHTML = '';
-      appState.folders.forEach(f => {
-        list.innerHTML += `
-          <label class="flex items-center gap-2 text-xs text-slate-200 cursor-pointer py-1">
-            <input type="checkbox" value="${f.id}" checked class="accent-indigo-600">
-            <span>📁 ${f.name}</span>
-          </label>
-        `;
-      });
-      openModal('slideshowModal');
+    stageEl.addEventListener('touchmove', e => {
+      const imgEl = document.getElementById('viewer-img');
+      if (e.touches.length === 2 && imgEl.style.display !== 'none') {
+        const dist = Math.hypot(
+          e.touches[0].clientX - e.touches[1].clientX,
+          e.touches[0].clientY - e.touches[1].clientY
+        );
+        imgScale = Math.min(Math.max(1, initialScale * (dist / initialPinchDist)), 5);
+        imgEl.style.transform = `translate(${imgPanX}px, ${imgPanY}px) scale(${imgScale})`;
+      } else if (e.touches.length === 1 && imgScale > 1 && imgEl.style.display !== 'none') {
+        imgPanX = e.touches[0].clientX - panStartX;
+        imgPanY = e.touches[0].clientY - panStartY;
+        imgEl.style.transform = `translate(${imgPanX}px, ${imgPanY}px) scale(${imgScale})`;
+      }
+    }, { passive: true });
+
+    stageEl.addEventListener('touchend', e => {
+      if (imgScale <= 1.05 && e.changedTouches.length === 1) {
+        const dy = e.changedTouches[0].clientY - swipeDownStartY;
+        if (dy > 95) closeMediaViewer();
+      }
+    }, { passive: true });
+
+    function openSingleMediaOptions() {
+      if (!activeSingleMedia) return;
+      openModal(`
+        <h3 class="modal-title">${escapeHtml(activeSingleMedia.name)}</h3>
+        <button type="button" class="sheet-btn" onclick="promptRenameSingleMedia()">Renommer</button>
+        <button type="button" class="sheet-btn" onclick="singleBatchAction('move')">Déplacer vers un dossier</button>
+        <button type="button" class="sheet-btn" onclick="singleBatchAction('copy')">Copier vers un dossier</button>
+        <button type="button" class="sheet-btn danger" onclick="deleteSingleMedia()">Supprimer</button>
+        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
+      `);
+    }
+
+    function promptRenameSingleMedia() {
+      openModal(`
+        <h3 class="modal-title">Renommer le fichier</h3>
+        <input type="text" id="rename-media-input" class="form-input" value="${escapeHtml(activeSingleMedia.name)}" />
+        <button type="button" class="sheet-btn primary" onclick="confirmRenameSingleMedia()">Enregistrer</button>
+        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
+      `);
+    }
+
+    async function confirmRenameSingleMedia() {
+      const val = document.getElementById('rename-media-input').value.trim();
+      if (!val) return;
+      activeSingleMedia.name = val;
+      await dbPut('media', activeSingleMedia);
+      document.getElementById('viewer-title').textContent = val;
+      closeModal();
+      renderView();
+    }
+
+    function singleBatchAction(type) {
+      selectedMediaIds.clear();
+      selectedMediaIds.add(activeSingleMedia.id);
+      closeMediaViewer();
+      openBatchTargetModal(type);
+    }
+
+    async function deleteSingleMedia() {
+      await dbDelete('media', activeSingleMedia.id);
+      closeModal();
+      closeMediaViewer();
+      renderView();
+    }
+
+    /* =====================================================================
+       8. DIAPORAMA STYLE STORIES INSTAGRAM
+    ===================================================================== */
+    let storyQueue = [];
+    let storyIndex = 0;
+    let storyPhotoDurationSec = 3;
+    let storyAnimFrame = null;
+    let storyStartTime = 0;
+    let storyObjectUrl = null;
+
+    async function openSlideshowSetup() {
+      const folders = await dbGetAll('folders');
+      if (folders.length === 0) {
+        openModal(`<h3 class="modal-title">Aucun dossier</h3><p style="text-align:center;color:var(--text-dim);">Créez d'abord au moins un dossier avec des médias.</p><button type="button" class="sheet-btn" onclick="closeModal()">Fermer</button>`);
+        return;
+      }
+
+      const listHtml = folders.map(f => `
+        <label class="check-row">
+          <span>${escapeHtml(f.name)}</span>
+          <input type="checkbox" class="diapo-folder-cb" value="${f.id}" checked style="width:20px;height:20px;accent-color:var(--accent);" />
+        </label>
+      `).join('');
+
+      openModal(`
+        <h3 class="modal-title">Lancer un diaporama</h3>
+        <div style="margin-bottom:14px;">${listHtml}</div>
+        <label style="display:block;font-size:13px;color:var(--text-dim);margin-bottom:6px;">Durée par photo (secondes) — Vidéos lues en entier :</label>
+        <input type="number" id="diapo-duration" class="form-input" value="3" min="1" max="60" />
+        <button type="button" class="sheet-btn primary" onclick="startSlideshow()">Démarrer (Aléatoire)</button>
+        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
+      `);
     }
 
     async function startSlideshow() {
-      const checkedBoxes = Array.from(document.querySelectorAll('#slideshowFoldersList input:checked')).map(cb => cb.value);
-      
-      let allItems = [];
-      for (let folderId of checkedBoxes) {
-        const items = await getMediaMetadataInFolder(folderId);
-        allItems = allItems.concat(items);
-      }
+      const checkedBoxes = Array.from(document.querySelectorAll('.diapo-folder-cb:checked'));
+      if (checkedBoxes.length === 0) return;
+      storyPhotoDurationSec = Math.max(1, parseInt(document.getElementById('diapo-duration').value || '3', 10));
 
-      if (allItems.length === 0) {
-        showToast('Aucun média disponible pour le diaporama');
+      let pool = [];
+      for (const cb of checkedBoxes) {
+        const items = await dbGetByIndex('media', 'folderId', cb.value);
+        pool = pool.concat(items);
+      }
+      if (pool.length === 0) {
+        closeModal();
         return;
       }
 
-      slideshowState.queue = allItems.sort(() => Math.random() - 0.5);
-      slideshowState.currentIndex = 0;
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
 
-      closeModal('slideshowModal');
-      document.getElementById('slideshowViewer').classList.remove('hidden');
-      renderSlideshowItem();
+      storyQueue = pool;
+      storyIndex = 0;
+      closeModal();
+
+      const barsContainer = document.getElementById('story-bars');
+      barsContainer.innerHTML = storyQueue.map((_, i) =>
+        `<div class="story-bar-bg"><div class="story-bar-fill" id="story-fill-${i}"></div></div>`
+      ).join('');
+
+      document.getElementById('slideshow-viewer').classList.add('active');
+      playStoryItem(0);
     }
 
-    async function renderSlideshowItem() {
-      clearTimeout(slideshowState.timer);
-      const container = document.getElementById('slideshowContent');
-      const currentMeta = slideshowState.queue[slideshowState.currentIndex];
-      const item = await getMediaItemBlob(currentMeta.id);
+    function playStoryItem(idx) {
+      cancelAnimationFrame(storyAnimFrame);
+      const vid = document.getElementById('story-video');
+      const img = document.getElementById('story-img');
+      vid.pause();
+      vid.onended = null;
+      vid.ontimeupdate = null;
 
-      if (!item) {
-        nextSlideshowItem();
+      if (idx < 0) idx = 0;
+      if (idx >= storyQueue.length) {
+        stopSlideshow();
         return;
       }
+      storyIndex = idx;
 
-      const url = URL.createObjectURL(item.blob);
-      const isVideo = item.type && item.type.startsWith('video');
-      const photoDuration = parseInt(document.getElementById('photoDurationSlider').value) * 1000;
-      const fullVideo = document.getElementById('fullVideoToggle').checked;
+      for (let i = 0; i < storyQueue.length; i++) {
+        const fill = document.getElementById(`story-fill-${i}`);
+        if (fill) fill.style.width = i < idx ? '100%' : '0%';
+      }
 
-      if (isVideo) {
-        container.innerHTML = `<video id="slideVideo" src="${url}" autoplay muted playsinline class="w-full h-full object-contain"></video>`;
-        const video = document.getElementById('slideVideo');
-        if (fullVideo) {
-          video.onended = () => nextSlideshowItem();
-        } else {
-          slideshowState.timer = setTimeout(nextSlideshowItem, photoDuration);
-        }
+      const item = storyQueue[idx];
+      document.getElementById('story-label').textContent = `${item.name} (${idx + 1}/${storyQueue.length})`;
+
+      if (storyObjectUrl) URL.revokeObjectURL(storyObjectUrl);
+      storyObjectUrl = URL.createObjectURL(item.blob);
+
+      if (item.type === 'video') {
+        img.style.display = 'none';
+        vid.style.display = 'block';
+        vid.src = storyObjectUrl;
+        vid.play().catch(() => {});
+        vid.ontimeupdate = () => {
+          const fill = document.getElementById(`story-fill-${storyIndex}`);
+          if (fill && vid.duration) {
+            fill.style.width = `${(vid.currentTime / vid.duration) * 100}%`;
+          }
+        };
+        vid.onended = () => nextStory();
       } else {
-        container.innerHTML = `<img src="${url}" class="w-full h-full object-contain">`;
-        slideshowState.timer = setTimeout(nextSlideshowItem, photoDuration);
+        vid.style.display = 'none';
+        img.style.display = 'block';
+        img.src = storyObjectUrl;
+        storyStartTime = performance.now();
+        const totalMs = storyPhotoDurationSec * 1000;
+
+        const tick = now => {
+          const pct = Math.min(100, ((now - storyStartTime) / totalMs) * 100);
+          const fill = document.getElementById(`story-fill-${storyIndex}`);
+          if (fill) fill.style.width = `${pct}%`;
+          if (pct >= 100) {
+            nextStory();
+          } else {
+            storyAnimFrame = requestAnimationFrame(tick);
+          }
+        };
+        storyAnimFrame = requestAnimationFrame(tick);
       }
     }
 
-    function nextSlideshowItem() {
-      if (document.getElementById('slideshowViewer').classList.contains('hidden')) return;
-      slideshowState.currentIndex = (slideshowState.currentIndex + 1) % slideshowState.queue.length;
-      renderSlideshowItem();
+    function nextStory() {
+      playStoryItem(storyIndex + 1);
+    }
+
+    function prevStory() {
+      playStoryItem(storyIndex - 1);
     }
 
     function stopSlideshow() {
-      clearTimeout(slideshowState.timer);
-      document.getElementById('slideshowViewer').classList.add('hidden');
-      document.getElementById('slideshowContent').innerHTML = '';
-    }
-
-    function openSettingsModal() { openModal('settingsModal'); }
-
-    function updatePin() {
-      const newPin = document.getElementById('newPinInput').value;
-      if (newPin.length === 4 && /^\d+$/.test(newPin)) {
-        appState.pin = newPin;
-        localStorage.setItem('calculathor_pin', newPin);
-        showToast('Code PIN mis à jour');
-        document.getElementById('newPinInput').value = '';
-        closeModal('settingsModal');
-      } else {
-        showToast('PIN invalide (4 chiffres requis)');
+      cancelAnimationFrame(storyAnimFrame);
+      const vid = document.getElementById('story-video');
+      vid.pause();
+      vid.src = '';
+      document.getElementById('slideshow-viewer').classList.remove('active');
+      if (storyObjectUrl) {
+        URL.revokeObjectURL(storyObjectUrl);
+        storyObjectUrl = null;
       }
     }
 
-    // Export ZIP sécurisé (évite les crashs mémoire / curseur asynchrone)
-    async function exportBackupZip() {
-      closeModal('settingsModal');
-      showProgressModal('Export Sauvegarde...', 'Lecture des fichiers...');
+    /* =====================================================================
+       9. LECTEUR D'APPLICATIONS HTML PLEIN ÉCRAN (BLOB URL COMPLET)
+    ===================================================================== */
+    document.getElementById('html-file-input').addEventListener('change', async e => {
+      const files = Array.from(e.target.files || []);
+      for (const file of files) {
+        const blob = new Blob([await file.arrayBuffer()], { type: 'text/html;charset=utf-8' });
+        await dbPut('htmlApps', {
+          id: 'app_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          name: file.name.replace(/\.html?$/i, ''),
+          blob,
+          createdAt: Date.now()
+        });
+      }
+      e.target.value = '';
+      renderView();
+    });
 
-      try {
-        const allMedia = await getAllMediaFromDB();
-        const zip = new JSZip();
-        zip.file('folders.json', JSON.stringify(appState.folders));
+    async function renderHtmlApps(container) {
+      const apps = await dbGetAll('htmlApps');
+      if (apps.length === 0) {
+        container.innerHTML = `<div class="empty-state">Aucune application HTML.<br>Appuyez sur <b>+</b> pour importer vos fichiers <code>.html</code> et les lancer en plein écran.</div>`;
+        return;
+      }
+      let html = `<div class="settings-card">`;
+      for (const app of apps) {
+        html += `
+          <div class="settings-row" onclick="launchHtmlApp('${app.id}')">
+            <span style="font-weight:600;">${escapeHtml(app.name)}</span>
+            <div style="display:flex;gap:10px;align-items:center;">
+              <span style="color:var(--accent);font-size:13px;">Lancer</span>
+              <button type="button" onclick="event.stopPropagation(); deleteHtmlApp('${app.id}')" style="background:none;border:none;color:var(--danger);font-size:16px;">✕</button>
+            </div>
+          </div>`;
+      }
+      html += `</div>`;
+      container.innerHTML = html;
+    }
 
-        const mediaFolder = zip.folder('media');
-        const metadata = [];
+    async function launchHtmlApp(id) {
+      const apps = await dbGetAll('htmlApps');
+      const app = apps.find(a => a.id === id);
+      if (!app) return;
+      if (currentRunnerBlobUrl) URL.revokeObjectURL(currentRunnerBlobUrl);
 
-        for (let i = 0; i < allMedia.length; i++) {
-          const item = allMedia[i];
-          if (!item || !item.blob) continue;
+      let sourceBlob = app.blob;
+      if (!sourceBlob && app.content) {
+        sourceBlob = new Blob([app.content], { type: 'text/html;charset=utf-8' });
+      }
+      currentRunnerBlobUrl = URL.createObjectURL(sourceBlob);
+      const iframe = document.getElementById('html-iframe');
+      iframe.src = currentRunnerBlobUrl;
+      document.getElementById('html-runner').classList.add('active');
+    }
 
-          const ext = getExtensionFromItem(item);
-          const safeType = item.type || getMimeType(item.name || `file.${ext}`);
-          mediaFolder.file(`${item.id}.${ext}`, item.blob);
-          metadata.push({
-            id: item.id,
-            folderId: item.folderId,
-            name: item.name || `${item.id}.${ext}`,
-            type: safeType
+    function closeHtmlRunner() {
+      const iframe = document.getElementById('html-iframe');
+      iframe.src = 'about:blank';
+      document.getElementById('html-runner').classList.remove('active');
+      if (currentRunnerBlobUrl) {
+        URL.revokeObjectURL(currentRunnerBlobUrl);
+        currentRunnerBlobUrl = null;
+      }
+    }
+
+    async function deleteHtmlApp(id) {
+      await dbDelete('htmlApps', id);
+      renderView();
+    }
+
+    /* =====================================================================
+       10. ONGLET UNIQUEMENT REDDIT & ENREGISTREMENT DANS UN DOSSIER
+    ===================================================================== */
+    function renderRedditTab(container) {
+      container.innerHTML = `
+        <div class="reddit-hero">
+          <div style="font-size:28px;font-weight:800;color:var(--reddit);margin-bottom:8px;">Reddit</div>
+          <p style="font-size:14px;color:var(--text-dim);margin:0 0 18px;line-height:1.45;">
+            Ouvrez Reddit, puis importez ici la photo ou vidéo enregistrée depuis Reddit pour choisir le dossier où la sauvegarder.
+          </p>
+          <a href="https://www.reddit.com" target="_blank" rel="noopener" style="text-decoration:none;display:block;margin-bottom:10px;">
+            <button type="button" class="sheet-btn reddit" style="margin-bottom:0;">Ouvrir Reddit</button>
+          </a>
+          <button type="button" class="sheet-btn primary" style="margin-bottom:0;" onclick="document.getElementById('reddit-file-input').click()">
+            Enregistrer un média Reddit dans un dossier
+          </button>
+        </div>
+      `;
+    }
+
+    document.getElementById('reddit-file-input').addEventListener('change', async e => {
+      const files = Array.from(e.target.files || []);
+      e.target.value = '';
+      if (!files.length) return;
+
+      const folders = await dbGetAll('folders');
+      if (folders.length === 0) {
+        openModal(`
+          <h3 class="modal-title">Aucun dossier disponible</h3>
+          <p style="text-align:center;color:var(--text-dim);">Créez d'abord un dossier dans l'onglet Dossiers.</p>
+          <button type="button" class="sheet-btn" onclick="closeModal()">Fermer</button>
+        `);
+        return;
+      }
+
+      pendingRedditFiles = files;
+      const btns = folders.map(f =>
+        `<button type="button" class="sheet-btn" onclick="confirmRedditSaveToFolder('${f.id}')">${escapeHtml(f.name)}</button>`
+      ).join('');
+
+      openModal(`
+        <h3 class="modal-title">Dans quel dossier enregistrer ?</h3>
+        ${btns}
+        <button type="button" class="sheet-btn" onclick="pendingRedditFiles=[]; closeModal()">Annuler</button>
+      `);
+    });
+
+    async function confirmRedditSaveToFolder(folderId) {
+      if (!pendingRedditFiles.length) return;
+      await saveFilesToFolder(pendingRedditFiles, folderId, 'Reddit');
+      pendingRedditFiles = [];
+      closeModal();
+      switchTab('folders');
+    }
+
+    /* =====================================================================
+       11. RÉGLAGES : CHANGEMENT DE CODE & EXPORT / IMPORT ZIP
+    ===================================================================== */
+    function renderSettingsTab(container) {
+      container.innerHTML = `
+        <div class="settings-card">
+          <div class="settings-row" onclick="openChangePinModal()">
+            <span>Modifier le code d'accès</span>
+            <span style="color:var(--text-dim);">›</span>
+          </div>
+          <div class="settings-row" onclick="lockApp()">
+            <span>Verrouiller maintenant</span>
+            <span style="color:var(--text-dim);">›</span>
+          </div>
+        </div>
+
+        <div class="settings-card">
+          <div class="settings-row" onclick="exportAllToZip()">
+            <span style="color:var(--accent);font-weight:600;">Exporter tout en fichier ZIP</span>
+            <span style="color:var(--text-dim);">↓</span>
+          </div>
+          <div class="settings-row" onclick="document.getElementById('zip-file-input').click()">
+            <span style="color:var(--success);font-weight:600;">Importer un fichier ZIP</span>
+            <span style="color:var(--text-dim);">↑</span>
+          </div>
+        </div>
+      `;
+    }
+
+    function openChangePinModal() {
+      openModal(`
+        <h3 class="modal-title">Modifier le code</h3>
+        <input type="password" inputmode="numeric" maxlength="4" id="pin-old" class="form-input" placeholder="Code actuel (4 chiffres)" />
+        <input type="password" inputmode="numeric" maxlength="4" id="pin-new1" class="form-input" placeholder="Nouveau code (4 chiffres)" />
+        <input type="password" inputmode="numeric" maxlength="4" id="pin-new2" class="form-input" placeholder="Confirmer le nouveau code" />
+        <div id="pin-error-msg" style="color:var(--danger);font-size:13px;margin-bottom:10px;text-align:center;"></div>
+        <button type="button" class="sheet-btn primary" onclick="confirmChangePin()">Valider</button>
+        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
+      `);
+    }
+
+    function confirmChangePin() {
+      const oldVal = document.getElementById('pin-old').value;
+      const n1 = document.getElementById('pin-new1').value;
+      const n2 = document.getElementById('pin-new2').value;
+      const err = document.getElementById('pin-error-msg');
+      const currentPin = localStorage.getItem(PIN_STORAGE_KEY) || '0507';
+
+      if (oldVal !== currentPin) {
+        err.textContent = 'Code actuel incorrect.';
+        return;
+      }
+      if (!/^\d{4}$/.test(n1)) {
+        err.textContent = 'Le nouveau code doit contenir 4 chiffres.';
+        return;
+      }
+      if (n1 !== n2) {
+        err.textContent = 'Les deux nouveaux codes ne correspondent pas.';
+        return;
+      }
+      localStorage.setItem(PIN_STORAGE_KEY, n1);
+      closeModal();
+    }
+
+    async function exportAllToZip() {
+      if (typeof JSZip === 'undefined') return;
+      openModal(`<h3 class="modal-title">Création du ZIP...</h3><p style="text-align:center;color:var(--text-dim);">Préparation de vos dossiers et médias en cours.</p>`);
+      const zip = new JSZip();
+      const folders = await dbGetAll('folders');
+
+      for (const f of folders) {
+        const folderZip = zip.folder(f.name);
+        const items = await dbGetByIndex('media', 'folderId', f.id);
+        for (const item of items) {
+          folderZip.file(item.name, item.blob);
+        }
+      }
+
+      const content = await zip.generateAsync({ type: 'blob' });
+      const url = URL.createObjectURL(content);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `Sauvegarde_Coffre_${new Date().toISOString().slice(0, 10)}.zip`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+      closeModal();
+    }
+
+    document.getElementById('zip-file-input').addEventListener('change', async e => {
+      const file = e.target.files?.[0];
+      if (!file || typeof JSZip === 'undefined') return;
+
+      openModal(`<h3 class="modal-title">Importation du ZIP...</h3><p style="text-align:center;color:var(--text-dim);">Reconstruction des dossiers en cours.</p>`);
+      const zip = await JSZip.loadAsync(file);
+      const existingFolders = await dbGetAll('folders');
+      const folderMap = {};
+      existingFolders.forEach(f => { folderMap[f.name] = f.id; });
+
+      const entries = Object.keys(zip.files);
+      for (const path of entries) {
+        const zipEntry = zip.files[path];
+        if (zipEntry.dir) continue;
+
+        const parts = path.split('/').filter(Boolean);
+        const fileName = parts.pop();
+        if (!fileName || fileName.startsWith('.')) continue;
+
+        const folderName = parts.length > 0 ? parts[parts.length - 1] : 'Import ZIP';
+        let targetFolderId = folderMap[folderName];
+
+        if (!targetFolderId) {
+          targetFolderId = 'fld_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+          await dbPut('folders', {
+            id: targetFolderId,
+            name: folderName,
+            createdAt: Date.now()
           });
-
-          const pct = allMedia.length > 0 ? Math.round(((i + 1) / allMedia.length) * 60) : 60;
-          updateProgressModal(pct, `Ajout ${i + 1} / ${allMedia.length}`);
-          if (i % 5 === 0) {
-            await new Promise(r => setTimeout(r, 0));
-          }
+          folderMap[folderName] = targetFolderId;
         }
 
-        zip.file('metadata.json', JSON.stringify(metadata));
-        updateProgressModal(75, 'Génération de l\'archive ZIP...');
+        const ext = (fileName.split('.').pop() || '').toLowerCase();
+        const isVideo = ['mp4', 'mov', 'webm', 'm4v', 'avi'].includes(ext);
+        const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic'].includes(ext);
+        if (!isVideo && !isImage) continue;
 
-        const content = await zip.generateAsync(
-          {
-            type: 'blob',
-            compression: 'STORE',
-            streamFiles: true
-          },
-          (metaObj) => {
-            const genPct = 75 + Math.round((metaObj.percent || 0) * 0.25);
-            updateProgressModal(genPct, 'Compression en cours...');
-          }
-        );
+        const rawBlob = await zipEntry.async('blob');
+        const typedBlob = new Blob([rawBlob], { type: isVideo ? `video/${ext === 'mov' ? 'quicktime' : 'mp4'}` : `image/${ext === 'jpg' ? 'jpeg' : ext}` });
 
-        const downloadUrl = URL.createObjectURL(content);
-        const a = document.createElement('a');
-        a.href = downloadUrl;
-        a.download = `calculathor_backup_${Date.now()}.zip`;
-        document.body.appendChild(a);
-        a.click();
-        document.body.removeChild(a);
-        setTimeout(() => URL.revokeObjectURL(downloadUrl), 4000);
+        let thumb = '';
+        let duration = 0;
+        if (isVideo) {
+          const meta = await generateVideoThumbnail(typedBlob);
+          thumb = meta.thumb;
+          duration = meta.duration;
+        } else {
+          thumb = await generateImageThumbnail(typedBlob);
+        }
 
-        hideProgressModal();
-        showToast('Exportation terminée');
-      } catch (err) {
-        console.error('Export ZIP error:', err);
-        hideProgressModal();
-        showToast('Échec de l\'export (mémoire insuffisante ou fichier trop volumineux)');
+        await dbPut('media', {
+          id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
+          folderId: targetFolderId,
+          name: fileName,
+          type: isVideo ? 'video' : 'image',
+          mime: typedBlob.type,
+          blob: typedBlob,
+          thumb,
+          duration,
+          createdAt: Date.now()
+        });
       }
+
+      e.target.value = '';
+      closeModal();
+      switchTab('folders');
+    });
+
+    /* =====================================================================
+       12. UTILITAIRES MODALES & FORMATAGE
+    ===================================================================== */
+    function openModal(html) {
+      document.getElementById('modal-content').innerHTML = html;
+      document.getElementById('modal-backdrop').classList.add('active');
     }
 
-    function triggerZipImport() {
-      document.getElementById('zipFileInput').value = '';
-      document.getElementById('zipFileInput').click();
+    function closeModal() {
+      document.getElementById('modal-backdrop').classList.remove('active');
     }
 
-    function importBackupZip(event) {
-      const file = event.target.files[0];
-      if (!file) return;
-
-      closeModal('settingsModal');
-      showProgressModal('Restauration...', 'Lecture de l\'archive');
-
-      JSZip.loadAsync(file).then(async zip => {
-        if (zip.file('folders.json')) {
-          const foldersText = await zip.file('folders.json').async('string');
-          appState.folders = JSON.parse(foldersText);
-          saveFolders();
-        }
-
-        if (zip.file('metadata.json')) {
-          const metadataText = await zip.file('metadata.json').async('string');
-          const metadata = JSON.parse(metadataText);
-
-          let count = 0;
-          for (let meta of metadata) {
-            const ext = getExtensionFromItem(meta);
-            const zipFile = zip.file(`media/${meta.id}.${ext}`);
-            if (zipFile) {
-              const blob = await zipFile.async('blob');
-              const mediaItem = {
-                ...meta,
-                blob: blob,
-                createdAt: Date.now()
-              };
-              await saveMediaToDB(mediaItem);
-              count++;
-              updateProgressModal((count / metadata.length) * 100, `${count} / ${metadata.length}`);
-            }
-          }
-        }
-        hideProgressModal();
-        showToast('Restauration réussie');
-        renderVault();
-      }).catch(err => {
-        console.error(err);
-        hideProgressModal();
-        showToast('Erreur lors de la restauration');
-      });
+    function formatDuration(sec) {
+      const m = Math.floor(sec / 60);
+      const s = sec % 60;
+      return `${m}:${String(s).padStart(2, '0')}`;
     }
 
-    function showProgressModal(title, subtitle) {
-      document.getElementById('progressTitle').innerText = title;
-      document.getElementById('progressSubtitle').innerText = subtitle;
-      document.getElementById('progressBar').style.width = '0%';
-      openModal('progressModal');
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+      })[m]);
     }
 
-    function updateProgressModal(percent, subtitle) {
-      document.getElementById('progressBar').style.width = `${percent}%`;
-      if (subtitle) document.getElementById('progressSubtitle').innerText = subtitle;
-    }
-
-    function hideProgressModal() { closeModal('progressModal'); }
-
-    function toggleFabMenu() {
-      const menu = document.getElementById('fabMenu');
-      const icon = document.getElementById('fabIcon');
-      menu.classList.toggle('hidden');
-      icon.classList.toggle('rotate-45');
-    }
-
-    function openModal(id) { document.getElementById(id).classList.remove('hidden'); }
-    function closeModal(id) { document.getElementById(id).classList.add('hidden'); }
-
-    function showToast(msg) {
-      const toast = document.getElementById('toast');
-      toast.innerText = msg;
-      toast.classList.remove('opacity-0', 'pointer-events-none');
-      toast.classList.add('opacity-100');
-      setTimeout(() => {
-        toast.classList.remove('opacity-100');
-        toast.classList.add('opacity-0', 'pointer-events-none');
-      }, 2500);
-    }
-
-    window.onload = async () => {
-      await initDatabase();
-      loadFolders();
-    };
+    initDB().then(() => {
+      renderView();
+    });
   </script>
 </body>
 </html>
