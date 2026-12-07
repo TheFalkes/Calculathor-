@@ -1,2087 +1,457 @@
-<!DOCTYPE html>
+
+<!doctype html>
 <html lang="fr">
 <head>
-  <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
-  <meta name="apple-mobile-web-app-capable" content="yes" />
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <meta name="theme-color" content="#000000" />
-  <title>Vault</title>
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-  <style>
-    :root {
-      --bg: #000000;
-      --surface: #121214;
-      --surface-2: #1c1c1e;
-      --surface-3: #2c2c2e;
-      --border: rgba(255, 255, 255, 0.1);
-      --text: #ffffff;
-      --text-dim: #8e8e93;
-      --accent: #0a84ff;
-      --reddit: #ff4500;
-      --danger: #ff453a;
-      --success: #30d158;
-      --safe-top: env(safe-area-inset-top, 54px);
-      --safe-bottom: env(safe-area-inset-bottom, 34px);
-    }
-
-    * {
-      box-sizing: border-box;
-      -webkit-tap-highlight-color: transparent;
-      -webkit-touch-callout: none;
-      user-select: none;
-    }
-
-    html, body {
-      margin: 0;
-      padding: 0;
-      width: 100%;
-      height: 100%;
-      overflow: hidden;
-      background-color: var(--bg);
-      color: var(--text);
-      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif;
-      overscroll-behavior: none;
-      position: fixed;
-      inset: 0;
-    }
-
-    input {
-      user-select: text;
-      -webkit-user-select: text;
-    }
-
-    /* ================= LOCK SCREEN ================= */
-    #lock-screen {
-      position: fixed;
-      inset: 0;
-      z-index: 9999;
-      background: rgba(8, 8, 10, 0.97);
-      backdrop-filter: blur(30px);
-      -webkit-backdrop-filter: blur(30px);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: space-between;
-      padding: calc(var(--safe-top) + 30px) 24px calc(var(--safe-bottom) + 30px);
-      transition: opacity 0.2s ease, transform 0.2s ease;
-    }
-
-    #lock-screen.hidden {
-      opacity: 0;
-      pointer-events: none;
-      transform: scale(1.04);
-    }
-
-    .lock-header {
-      text-align: center;
-      margin-top: 20px;
-    }
-
-    .lock-icon {
-      width: 44px;
-      height: 44px;
-      margin: 0 auto 16px;
-      border-radius: 12px;
-      background: var(--surface-2);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      border: 1px solid var(--border);
-    }
-
-    .lock-title {
-      font-size: 20px;
-      font-weight: 600;
-      letter-spacing: -0.3px;
-    }
-
-    .pin-dots {
-      display: flex;
-      gap: 18px;
-      justify-content: center;
-      margin-top: 24px;
-    }
-
-    .pin-dot {
-      width: 14px;
-      height: 14px;
-      border-radius: 50%;
-      border: 1.5px solid rgba(255, 255, 255, 0.45);
-      transition: all 0.12s ease;
-    }
-
-    .pin-dot.filled {
-      background: #ffffff;
-      border-color: #ffffff;
-      transform: scale(1.08);
-    }
-
-    .pin-dots.shake {
-      animation: shake 0.4s cubic-bezier(.36,.07,.19,.97) both;
-    }
-
-    @keyframes shake {
-      10%, 90% { transform: translate3d(-2px, 0, 0); }
-      20%, 80% { transform: translate3d(4px, 0, 0); }
-      30%, 50%, 70% { transform: translate3d(-6px, 0, 0); }
-      40%, 60% { transform: translate3d(6px, 0, 0); }
-    }
-
-    .keypad {
-      display: grid;
-      grid-template-columns: repeat(3, 78px);
-      gap: 18px 24px;
-      justify-content: center;
-      margin-bottom: 10px;
-    }
-
-    .key-btn {
-      width: 78px;
-      height: 78px;
-      border-radius: 50%;
-      border: none;
-      background: rgba(255, 255, 255, 0.12);
-      color: #ffffff;
-      font-size: 30px;
-      font-weight: 400;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      cursor: pointer;
-      transition: background 0.1s ease, transform 0.08s ease;
-    }
-
-    .key-btn:active {
-      background: rgba(255, 255, 255, 0.35);
-      transform: scale(0.94);
-    }
-
-    .key-btn.empty {
-      background: transparent;
-      pointer-events: none;
-    }
-
-    .key-btn.del {
-      background: transparent;
-      font-size: 20px;
-    }
-
-    /* ================= MAIN APP SHELL ================= */
-    #app {
-      position: fixed;
-      inset: 0;
-      display: flex;
-      flex-direction: column;
-      background: var(--bg);
-    }
-
-    header.app-header {
-      padding: calc(var(--safe-top) + 8px) 18px 12px;
-      background: rgba(12, 12, 14, 0.88);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-bottom: 1px solid var(--border);
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 20;
-      min-height: calc(var(--safe-top) + 52px);
-    }
-
-    .header-left, .header-right {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-      min-width: 80px;
-    }
-
-    .header-right {
-      justify-content: flex-end;
-    }
-
-    .header-title {
-      font-size: 17px;
-      font-weight: 600;
-      letter-spacing: -0.2px;
-      text-align: center;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      max-width: 190px;
-    }
-
-    .icon-btn {
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      color: var(--text);
-      height: 36px;
-      padding: 0 12px;
-      border-radius: 18px;
-      font-size: 14px;
-      font-weight: 500;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      gap: 6px;
-      cursor: pointer;
-    }
-
-    .icon-btn.circle {
-      width: 36px;
-      padding: 0;
-      border-radius: 50%;
-    }
-
-    .icon-btn.primary {
-      background: var(--accent);
-      border-color: var(--accent);
-      color: #fff;
-    }
-
-    .icon-btn:active {
-      opacity: 0.75;
-    }
-
-    /* ================= SCROLLABLE CONTENT ================= */
-    .view-container {
-      flex: 1;
-      overflow-y: auto;
-      overflow-x: hidden;
-      -webkit-overflow-scrolling: touch;
-      padding: 16px 16px calc(var(--safe-bottom) + 84px);
-    }
-
-    .view-container::-webkit-scrollbar {
-      display: none;
-    }
-
-    /* ================= FOLDERS GRID ================= */
-    .folders-grid {
-      display: grid;
-      grid-template-columns: repeat(2, 1fr);
-      gap: 14px;
-    }
-
-    .folder-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 18px;
-      overflow: hidden;
-      display: flex;
-      flex-direction: column;
-      cursor: pointer;
-      transition: transform 0.15s ease;
-    }
-
-    .folder-card:active {
-      transform: scale(0.97);
-    }
-
-    .folder-cover {
-      width: 100%;
-      aspect-ratio: 1 / 1;
-      background: var(--surface-2);
-      position: relative;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-    }
-
-    .folder-cover img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-    }
-
-    .folder-placeholder {
-      color: var(--text-dim);
-      opacity: 0.5;
-    }
-
-    .folder-info {
-      padding: 10px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: var(--surface);
-    }
-
-    .folder-name {
-      font-size: 15px;
-      font-weight: 600;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-
-    .folder-more {
-      background: none;
-      border: none;
-      color: var(--text-dim);
-      padding: 4px;
-      font-size: 18px;
-      line-height: 1;
-    }
-
-    /* ================= MEDIA GALLERY GRID ================= */
-    .media-grid {
-      display: grid;
-      grid-template-columns: repeat(3, 1fr);
-      gap: 3px;
-      margin: -16px -16px 0;
-    }
-
-    .media-item {
-      position: relative;
-      aspect-ratio: 1 / 1;
-      background: var(--surface-2);
-      overflow: hidden;
-    }
-
-    .media-item img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-      pointer-events: none;
-    }
-
-    .video-badge {
-      position: absolute;
-      bottom: 6px;
-      right: 6px;
-      background: rgba(0, 0, 0, 0.65);
-      backdrop-filter: blur(6px);
-      padding: 3px 7px;
-      border-radius: 8px;
-      font-size: 11px;
-      font-weight: 600;
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .media-name-tag {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      padding: 4px 6px;
-      font-size: 10px;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.7), transparent);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-      pointer-events: none;
-    }
-
-    .select-check {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      width: 22px;
-      height: 22px;
-      border-radius: 50%;
-      border: 2px solid #fff;
-      background: rgba(0, 0, 0, 0.4);
-      display: none;
-      align-items: center;
-      justify-content: center;
-    }
-
-    .selection-mode .select-check {
-      display: flex;
-    }
-
-    .media-item.selected .select-check {
-      background: var(--accent);
-      border-color: var(--accent);
-    }
-
-    .media-item.selected img {
-      opacity: 0.7;
-      transform: scale(0.94);
-      transition: all 0.15s ease;
-    }
-
-    /* ================= SELECTION ACTION BAR ================= */
-    #selection-bar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: rgba(24, 24, 28, 0.94);
-      backdrop-filter: blur(20px);
-      -webkit-backdrop-filter: blur(20px);
-      border-top: 1px solid var(--border);
-      padding: 12px 20px calc(var(--safe-bottom) + 12px);
-      display: none;
-      justify-content: space-around;
-      align-items: center;
-      z-index: 40;
-    }
-
-    #selection-bar.active {
-      display: flex;
-    }
-
-    .sel-action {
-      background: none;
-      border: none;
-      color: var(--accent);
-      font-size: 14px;
-      font-weight: 600;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-    }
-
-    .sel-action.danger {
-      color: var(--danger);
-    }
-
-    /* ================= BOTTOM TAB BAR ================= */
-    nav.tab-bar {
-      position: fixed;
-      bottom: 0;
-      left: 0;
-      right: 0;
-      background: rgba(14, 14, 16, 0.88);
-      backdrop-filter: blur(24px);
-      -webkit-backdrop-filter: blur(24px);
-      border-top: 1px solid var(--border);
-      padding: 8px 10px calc(var(--safe-bottom) + 6px);
-      display: flex;
-      justify-content: space-around;
-      z-index: 30;
-    }
-
-    .tab-item {
-      background: none;
-      border: none;
-      color: var(--text-dim);
-      font-size: 11px;
-      font-weight: 500;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 4px;
-      flex: 1;
-      cursor: pointer;
-    }
-
-    .tab-item.active {
-      color: var(--accent);
-    }
-
-    /* ================= FULLSCREEN MEDIA VIEWER ================= */
-    #media-viewer {
-      position: fixed;
-      inset: 0;
-      z-index: 100;
-      background: #000000;
-      display: none;
-      flex-direction: column;
-      touch-action: none;
-    }
-
-    #media-viewer.active {
-      display: flex;
-    }
-
-    .viewer-top {
-      position: absolute;
-      top: 0;
-      left: 0;
-      right: 0;
-      padding: calc(var(--safe-top) + 6px) 16px 12px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      background: linear-gradient(to bottom, rgba(0,0,0,0.75), transparent);
-      z-index: 105;
-    }
-
-    .viewer-stage {
-      flex: 1;
-      width: 100%;
-      height: 100%;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      overflow: hidden;
-      position: relative;
-    }
-
-    #viewer-img {
-      max-width: 100vw;
-      max-height: 100vh;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-      transform-origin: center center;
-      will-change: transform;
-    }
-
-    #viewer-video {
-      max-width: 100vw;
-      max-height: 100vh;
-      width: 100%;
-      height: 100%;
-      object-fit: contain;
-      background: #000;
-    }
-
-    /* ================= STORIES SLIDESHOW ================= */
-    #slideshow-viewer {
-      position: fixed;
-      inset: 0;
-      z-index: 150;
-      background: #000000;
-      display: none;
-      flex-direction: column;
-    }
-
-    #slideshow-viewer.active {
-      display: flex;
-    }
-
-    .story-bars {
-      position: absolute;
-      top: calc(var(--safe-top) + 6px);
-      left: 10px;
-      right: 10px;
-      display: flex;
-      gap: 4px;
-      z-index: 160;
-    }
-
-    .story-bar-bg {
-      flex: 1;
-      height: 2.5px;
-      background: rgba(255, 255, 255, 0.28);
-      border-radius: 2px;
-      overflow: hidden;
-    }
-
-    .story-bar-fill {
-      width: 0%;
-      height: 100%;
-      background: #ffffff;
-    }
-
-    .story-header {
-      position: absolute;
-      top: calc(var(--safe-top) + 18px);
-      left: 14px;
-      right: 14px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      z-index: 160;
-      text-shadow: 0 1px 4px rgba(0,0,0,0.8);
-    }
-
-    .story-stage {
-      flex: 1;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      position: relative;
-      overflow: hidden;
-    }
-
-    .story-stage img, .story-stage video {
-      max-width: 100vw;
-      max-height: 100vh;
-      width: auto;
-      height: auto;
-      object-fit: contain;
-    }
-
-    .story-tap-left, .story-tap-right {
-      position: absolute;
-      top: 90px;
-      bottom: 40px;
-      width: 38%;
-      z-index: 155;
-    }
-
-    .story-tap-left { left: 0; }
-    .story-tap-right { right: 0; }
-
-    /* ================= HTML RUNNER FULLSCREEN ================= */
-    #html-runner {
-      position: fixed;
-      inset: 0;
-      z-index: 200;
-      background: #000;
-      display: none;
-      flex-direction: column;
-    }
-
-    #html-runner.active {
-      display: flex;
-    }
-
-    #html-iframe {
-      flex: 1;
-      width: 100%;
-      height: 100%;
-      border: none;
-      background: #000;
-    }
-
-    .runner-close-pill {
-      position: fixed;
-      top: calc(var(--safe-top) + 4px);
-      right: 14px;
-      z-index: 210;
-      background: rgba(20, 20, 22, 0.88);
-      backdrop-filter: blur(12px);
-      color: #fff;
-      border: 1px solid rgba(255,255,255,0.22);
-      padding: 6px 12px;
-      border-radius: 20px;
-      font-size: 12px;
-      font-weight: 600;
-    }
-
-    /* ================= MODALS / SHEETS ================= */
-    .modal-backdrop {
-      position: fixed;
-      inset: 0;
-      background: rgba(0, 0, 0, 0.72);
-      backdrop-filter: blur(8px);
-      z-index: 300;
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-    }
-
-    .modal-backdrop.active {
-      display: flex;
-    }
-
-    .modal-sheet {
-      width: 100%;
-      max-width: 500px;
-      background: var(--surface);
-      border-top-left-radius: 24px;
-      border-top-right-radius: 24px;
-      border-top: 1px solid var(--border);
-      padding: 20px 20px calc(var(--safe-bottom) + 20px);
-      max-height: 85vh;
-      overflow-y: auto;
-    }
-
-    .modal-title {
-      font-size: 18px;
-      font-weight: 600;
-      margin: 0 0 16px;
-      text-align: center;
-    }
-
-    .form-input {
-      width: 100%;
-      background: var(--surface-2);
-      border: 1px solid var(--border);
-      border-radius: 12px;
-      padding: 13px 14px;
-      color: #fff;
-      font-size: 16px;
-      margin-bottom: 14px;
-      outline: none;
-    }
-
-    .sheet-btn {
-      width: 100%;
-      padding: 14px;
-      border-radius: 14px;
-      border: none;
-      background: var(--surface-2);
-      color: #fff;
-      font-size: 16px;
-      font-weight: 600;
-      margin-bottom: 10px;
-      cursor: pointer;
-    }
-
-    .sheet-btn.primary {
-      background: var(--accent);
-    }
-
-    .sheet-btn.reddit {
-      background: var(--reddit);
-    }
-
-    .sheet-btn.danger {
-      color: var(--danger);
-    }
-
-    .settings-card {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      overflow: hidden;
-      margin-bottom: 18px;
-    }
-
-    .settings-row {
-      padding: 15px 16px;
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      border-bottom: 1px solid var(--border);
-      font-size: 15px;
-      cursor: pointer;
-    }
-
-    .settings-row:last-child {
-      border-bottom: none;
-    }
-
-    .check-row {
-      display: flex;
-      align-items: center;
-      justify-content: space-between;
-      padding: 12px 14px;
-      background: var(--surface-2);
-      border-radius: 12px;
-      margin-bottom: 8px;
-    }
-
-    .empty-state {
-      text-align: center;
-      color: var(--text-dim);
-      padding: 70px 24px;
-      font-size: 15px;
-    }
-
-    .reddit-hero {
-      background: var(--surface);
-      border: 1px solid var(--border);
-      border-radius: 20px;
-      padding: 20px;
-      text-align: center;
-      margin-bottom: 16px;
-    }
-  </style>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="theme-color" content="#09090f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="NEXUS">
+<title>NEXUS — Private universe</title>
+<style>
+:root{--bg:#09090f;--panel:#13131d;--panel2:#1b1b28;--line:#29293a;--muted:#9292a8;--text:#f4f2fa;--violet:#a78bfa;--pink:#f0abfc;--cyan:#7dd3fc;--good:#86efac;--r:20px}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%;background:var(--bg);color:var(--text);font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif}
+body{padding-bottom:calc(84px + env(safe-area-inset-bottom));background:radial-gradient(ellipse at 85% -10%,#302044 0,transparent 42%),var(--bg)}
+button,input,textarea,select{font:inherit}
+button{cursor:pointer;color:inherit;border:0}
+.top{padding:calc(env(safe-area-inset-top) + 16px) 20px 14px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:5;background:#09090fdd;backdrop-filter:blur(18px);border-bottom:1px solid #ffffff0b}
+.brand{font-size:21px;font-weight:900;letter-spacing:4px}
+.brand span{color:var(--violet)}
+.top small{display:block;color:var(--muted);font-size:10px;letter-spacing:2px;margin-top:3px}
+.iconbtn{background:var(--panel2);border:1px solid var(--line);border-radius:13px;padding:10px 12px}
+main{max-width:760px;margin:auto;padding:18px 16px 26px}
+.page{display:none}
+.page.active{display:block;animation:in .22s ease}
+@keyframes in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+h1{font-size:28px;letter-spacing:-.8px;margin:4px 0 6px}
+h2{font-size:18px;margin:24px 0 12px}
+p{color:var(--muted);line-height:1.5;margin:5px 0 14px}
+.eyebrow{color:var(--violet);font-size:10px;font-weight:800;letter-spacing:2px;text-transform:uppercase}
+.hero{border:1px solid #a78bfa44;border-radius:26px;padding:22px;background:linear-gradient(135deg,#28203d,#171725 58%,#25172d);position:relative;overflow:hidden;min-height:185px}
+.hero:after{content:"✦";position:absolute;right:24px;top:18px;font-size:76px;color:#d8b4fe22}
+.hero h1{max-width:280px;font-size:31px}
+.hero p{max-width:280px;color:#c4bfd4}
+.btn{border-radius:14px;padding:12px 16px;font-weight:750;background:linear-gradient(110deg,var(--violet),var(--pink));color:#171020}
+.btn.secondary{background:var(--panel2);border:1px solid var(--line);color:var(--text)}
+.btn.ghost{background:transparent;border:1px solid var(--line);color:var(--muted)}
+.btn.small{padding:9px 12px;font-size:12px}
+.row{display:flex;align-items:center;gap:10px}
+.between{justify-content:space-between}
+.wrap{flex-wrap:wrap}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}
+.tile,.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:15px}
+.tile{min-height:112px;display:flex;flex-direction:column;justify-content:space-between}
+.tile .emoji{font-size:25px}
+.tile b{font-size:14px}
+.tile small{color:var(--muted);font-size:11px}
+.sectionhead{display:flex;align-items:center;justify-content:space-between;margin:23px 0 11px}
+.sectionhead h2{margin:0}
+.link{color:var(--violet);font-size:12px;background:none;padding:6px}
+.nav{position:fixed;z-index:10;bottom:0;left:0;right:0;padding:9px 9px calc(9px + env(safe-area-inset-bottom));display:flex;justify-content:space-around;background:#10101aee;backdrop-filter:blur(20px);border-top:1px solid var(--line)}
+.nav button{background:none;color:var(--muted);font-size:10px;display:flex;flex-direction:column;align-items:center;gap:4px;min-width:54px}
+.nav button strong{font-size:20px;font-weight:500}
+.nav button.active{color:var(--violet)}
+.field{display:flex;flex-direction:column;gap:7px;margin:12px 0}
+.field label{font-size:12px;color:#c9c5d5;font-weight:700}
+.field input,.field textarea,.field select{width:100%;background:#0d0d15;border:1px solid var(--line);border-radius:13px;color:var(--text);padding:13px;outline:none}
+.field textarea{min-height:90px;resize:vertical}
+.field input:focus,.field textarea:focus,.field select:focus{border-color:var(--violet)}
+.prompt{background:#0d0d15;border:1px solid var(--line);border-radius:16px;padding:14px;line-height:1.55;white-space:pre-wrap;color:#e6def7;min-height:105px;font-size:13px}
+.idea{border-left:2px solid var(--violet);padding:10px 12px;background:#171522;border-radius:0 12px 12px 0;margin:9px 0}
+.idea b{font-size:13px}
+.idea p{font-size:12px;margin:4px 0 0}
+.media-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px}
+.media{aspect-ratio:1;background:#171724;border:1px solid var(--line);border-radius:12px;overflow:hidden;position:relative}
+.media img,.media video{width:100%;height:100%;object-fit:cover}
+.media .fallback{height:100%;display:grid;place-items:center;color:var(--muted);font-size:11px;text-align:center;padding:8px}
+.media .tag{position:absolute;bottom:5px;left:5px;background:#09090fbb;padding:4px 6px;border-radius:6px;font-size:9px}
+.empty{border:1px dashed #454258;border-radius:18px;padding:25px;text-align:center;color:var(--muted)}
+.empty strong{display:block;color:var(--text);margin-bottom:6px}
+.toast{position:fixed;z-index:30;bottom:100px;left:50%;transform:translateX(-50%);background:#28243a;border:1px solid #65538a;padding:11px 16px;border-radius:99px;font-size:12px;display:none;max-width:90%;text-align:center}
+.modal{position:fixed;inset:0;background:#000b;z-index:20;display:none;align-items:flex-end;justify-content:center}
+.modal.show{display:flex}
+.sheet{background:#151520;border:1px solid var(--line);border-radius:24px 24px 0 0;padding:22px 18px calc(24px + env(safe-area-inset-bottom));width:100%;max-width:700px;max-height:85vh;overflow:auto}
+.lock{position:fixed;inset:0;background:radial-gradient(ellipse at 50% 20%,#352347,#09090f 65%);z-index:50;display:flex;align-items:center;justify-content:center;padding:24px}
+.lockbox{width:100%;max-width:340px;text-align:center}
+.lockbox .brand{font-size:28px;margin-bottom:8px}
+.pin{display:flex;justify-content:center;gap:13px;margin:24px}
+.dot{width:10px;height:10px;border:1px solid var(--violet);border-radius:50%}
+.dot.fill{background:var(--violet)}
+.keypad{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;max-width:280px;margin:auto}
+.keypad button{background:#1a1926;border:1px solid var(--line);border-radius:16px;padding:16px;font-size:20px}
+.keypad button:active{background:#3b2e52}
+.notice{font-size:11px;color:#a7a2b5;background:#171722;padding:12px;border-radius:12px;line-height:1.5}
+.danger{color:#fca5a5}
+.hide{display:none!important}
+@media(min-width:650px){
+main{padding:26px}
+.grid{grid-template-columns:repeat(4,1fr)}
+.hero{padding:30px}
+.media-grid{grid-template-columns:repeat(5,1fr)}
+.nav{left:50%;right:auto;transform:translateX(-50%);width:min(700px,100%);border:1px solid var(--line);border-bottom:0;border-radius:20px 20px 0 0}
+}
+</style>
 </head>
 <body>
+<div class="top">
+ <div><div class="brand">NE<span>X</span>US</div><small>YOUR PRIVATE UNIVERSE</small></div>
+ <button class="iconbtn" onclick="lockNow()" aria-label="Verrouiller">⌑</button>
+</div>
 
-  <!-- ================= ÉCRAN DE VERROUILLAGE ================= -->
-  <div id="lock-screen">
-    <div class="lock-header">
-      <div class="lock-icon">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <rect x="3" y="11" width="18" height="11" rx="2" ry="2"></rect>
-          <path d="M7 11V7a5 5 0 0 1 10 0v4"></path>
-        </svg>
-      </div>
-      <div class="lock-title" id="lock-prompt">Entrez le code d'accès</div>
-      <div class="pin-dots" id="pin-dots">
-        <div class="pin-dot"></div>
-        <div class="pin-dot"></div>
-        <div class="pin-dot"></div>
-        <div class="pin-dot"></div>
-      </div>
-    </div>
+<main>
+<section class="page active" id="home">
+ <div class="hero">
+  <div class="eyebrow">Espace personnel</div>
+  <h1>Ton univers.<br>À tes règles.</h1>
+  <p>Explore, imagine, crée. Tout reste dans ton espace privé.</p>
+  <button class="btn" onclick="go('studio')">Ouvrir le Studio ↗</button>
+ </div>
+ <div class="sectionhead"><h2>Accès rapide</h2><span class="eyebrow">NEXUS / 01</span></div>
+ <div class="grid">
+  <button class="tile" onclick="go('explore')"><span class="emoji">✧</span><b>Exploration</b><small>Idées & inspirations</small></button>
+  <button class="tile" onclick="go('studio')"><span class="emoji">✦</span><b>Studio créatif</b><small>Construis tes concepts</small></button>
+  <button class="tile" onclick="go('vault')"><span class="emoji">▧</span><b>Bibliothèque</b><small>Tes médias & dossiers</small></button>
+  <button class="tile" onclick="go('ideas')"><span class="emoji">⌘</span><b>Mes idées</b><small>Reprendre tes projets</small></button>
+ </div>
+ <div class="sectionhead"><h2>Une idée pour aujourd'hui</h2><button class="link" onclick="newDaily()">Autre idée ↻</button></div>
+ <div class="card" id="daily"></div>
+ <div class="sectionhead"><h2>Reprendre</h2><button class="link" onclick="go('ideas')">Tout voir</button></div>
+ <div id="recent"></div>
+</section>
 
-    <div class="keypad">
-      <button type="button" class="key-btn" data-key="1">1</button>
-      <button type="button" class="key-btn" data-key="2">2</button>
-      <button type="button" class="key-btn" data-key="3">3</button>
-      <button type="button" class="key-btn" data-key="4">4</button>
-      <button type="button" class="key-btn" data-key="5">5</button>
-      <button type="button" class="key-btn" data-key="6">6</button>
-      <button type="button" class="key-btn" data-key="7">7</button>
-      <button type="button" class="key-btn" data-key="8">8</button>
-      <button type="button" class="key-btn" data-key="9">9</button>
-      <button type="button" class="key-btn empty"></button>
-      <button type="button" class="key-btn" data-key="0">0</button>
-      <button type="button" class="key-btn del" id="key-del">⌫</button>
-    </div>
+<section class="page" id="explore">
+ <div class="eyebrow">Découvertes</div><h1>Explore l'inattendu.</h1>
+ <p>Des pistes créatives pour déclencher une nouvelle idée. Le contenu est généré localement dans l'application.</p>
+ <div class="row between"><span class="eyebrow">Pistes du moment</span><button class="btn secondary small" onclick="renderExplore()">Renouveler ↻</button></div>
+ <div id="explore-list"></div>
+ <div class="notice">Les suggestions sont des amorces créatives, pas des médias téléchargés. Tu peux les transformer en projets dans le Studio.</div>
+</section>
+
+<section class="page" id="studio">
+ <div class="eyebrow">Atelier personnel</div><h1>Studio créatif.</h1>
+ <p>Compose une idée détaillée en quelques instants, puis conserve-la ou copie-la vers ton outil de création préféré.</p>
+ <div class="card">
+  <div class="field"><label>Type de création</label><select id="kind">
+   <option>Portrait artistique</option><option>Éditorial mode / glamour</option><option>Scène cinématographique</option><option>Personnage fictif adulte</option><option>Ambiance / univers visuel</option><option>Concept vidéo</option>
+  </select></div>
+  <div class="field"><label>Personnage ou sujet (fictif et adulte)</label><input id="subject" placeholder="Ex. personnage adulte, cheveux bruns, style élégant"></div>
+  <div class="field"><label>Ambiance</label><select id="mood">
+   <option>Cinématographique et intimiste</option><option>Luxe, éditorial et sophistiqué</option><option>Onirique et mystérieux</option><option>Audacieux et artistique</option><option>Naturel, doux et lumineux</option><option>Futuriste et néon</option>
+  </select></div>
+  <div class="field"><label>Décor</label><input id="place" placeholder="Ex. penthouse nocturne, suite design, plage au crépuscule"></div>
+  <div class="field"><label>Direction visuelle / détails</label><textarea id="details" placeholder="Lumière, cadrage, tenue, couleurs, pose, textures, objectif…"></textarea></div>
+  <div class="field"><label>Format</label><select id="format">
+   <option>Image verticale 4:5</option><option>Portrait 9:16</option><option>Paysage 16:9</option><option>Carré 1:1</option><option>Vidéo courte 9:16</option>
+  </select></div>
+  <div class="row wrap"><button class="btn" onclick="buildPrompt()">Composer mon concept ✦</button><button class="btn secondary" onclick="surprisePrompt()">Surprends-moi</button></div>
+ </div>
+ <h2>Ton brief créatif</h2><div class="prompt" id="prompt-output">Ton concept apparaîtra ici. Tu pourras le copier ou l'enregistrer dans tes idées.</div>
+ <div class="row wrap" style="margin-top:10px"><button class="btn secondary small" onclick="copyPrompt()">Copier le brief</button><button class="btn small" onclick="savePrompt()">Enregistrer l'idée</button></div>
+ <p class="notice" style="margin-top:15px">Le Studio prépare et organise tes briefs. La génération réelle d'images ou de vidéos nécessite de connecter ultérieurement un moteur de création compatible. NEXUS n'envoie rien à un service externe depuis cette version.</p>
+</section>
+
+<section class="page" id="vault">
+ <div class="eyebrow">Stockage local</div><h1>Bibliothèque.</h1>
+ <p>Importe tes photos et vidéos. Elles sont conservées dans le stockage de ce navigateur sur cet appareil.</p>
+ <div class="row wrap">
+  <button class="btn" onclick="document.getElementById('filepick').click()">＋ Importer des médias</button>
+  <button class="btn secondary" onclick="exportData()">Exporter les idées</button>
+  <input id="filepick" type="file" accept="image/*,video/*" multiple class="hide" onchange="importMedia(this.files)">
+ </div>
+ <div class="field"><label>Filtrer par dossier</label><select id="folder-filter" onchange="renderVault()">
+  <option value="all">Tous les médias</option><option value="Favoris">Favoris</option><option value="Inspiration">Inspiration</option><option value="Créations">Créations</option><option value="À trier">À trier</option><option value="Corbeille">Corbeille</option>
+ </select></div>
+ <div class="row between" style="margin:15px 0"><span id="media-count" class="eyebrow">0 média</span><span class="eyebrow">APPAREIL UNIQUEMENT</span></div>
+ <div id="media-grid" class="media-grid"></div>
+ <div id="vault-empty" class="empty"><strong>Ta bibliothèque commence ici.</strong>Importe des images ou vidéos pour les retrouver dans NEXUS.</div>
+</section>
+
+<section class="page" id="ideas">
+ <div class="eyebrow">Mémoire créative</div><h1>Mes idées.</h1>
+ <p>Tes concepts enregistrés, prêts à être repris et développés.</p>
+ <div id="ideas-list"></div>
+</section>
+
+<section class="page" id="settings">
+ <div class="eyebrow">Contrôle personnel</div><h1>Paramètres.</h1>
+ <div class="card">
+  <h2 style="margin-top:0">Verrouillage</h2><p>Change ton code d'accès à 4 chiffres.</p>
+  <div class="field"><label>Nouveau code PIN</label><input id="newpin" inputmode="numeric" maxlength="4" placeholder="4 chiffres"></div>
+  <button class="btn secondary" onclick="changePin()">Modifier le code</button>
+ </div>
+ <div class="card" style="margin-top:12px">
+  <h2 style="margin-top:0">Données</h2><p>Les idées et préférences sont enregistrées localement. Les médias restent dans la base locale du navigateur.</p>
+  <button class="btn secondary" onclick="exportData()">Exporter mes idées (JSON)</button>
+  <button class="btn ghost" style="margin-left:6px" onclick="clearIdeas()">Effacer les idées</button>
+ </div>
+ <div class="notice" style="margin-top:14px"><b>À savoir sur la confidentialité :</b> le code PIN de cette version est un verrou d'interface, pas un chiffrement. Une personne ayant accès au stockage du navigateur ou à l'appareil déverrouillé peut potentiellement accéder aux données. Pour une vraie protection, il faudra intégrer le coffre natif iOS, chiffrement des fichiers et biométrie Face ID. Évite d'utiliser cette version comme coffre-fort pour des données sensibles.</div>
+ <div class="row between" style="margin-top:18px"><span class="eyebrow">NEXUS / BUILD 0.1</span><button class="btn secondary small" onclick="lockNow()">Verrouiller maintenant</button></div>
+</section>
+</main>
+
+<nav class="nav">
+ <button class="active" data-page="home" onclick="go('home')"><strong>⌂</strong>Accueil</button>
+ <button data-page="explore" onclick="go('explore')"><strong>✧</strong>Explorer</button>
+ <button data-page="studio" onclick="go('studio')"><strong>✦</strong>Studio</button>
+ <button data-page="vault" onclick="go('vault')"><strong>▧</strong>Coffre</button>
+ <button data-page="settings" onclick="go('settings')"><strong>⚙</strong>Réglages</button>
+</nav>
+
+<div id="toast" class="toast"></div>
+<div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="sheet" id="sheet"></div></div>
+
+<div id="lockscreen" class="lock">
+ <div class="lockbox">
+  <div class="brand">NE<span style="color:var(--violet)">X</span>US</div>
+  <div class="eyebrow">Private universe</div>
+  <p>Entre ton code pour accéder à ton espace.</p>
+  <div class="pin" id="pin-dots"><i class="dot"></i><i class="dot"></i><i class="dot"></i><i class="dot"></i></div>
+  <div class="keypad">
+   <button onclick="key('1')">1</button><button onclick="key('2')">2</button><button onclick="key('3')">3</button>
+   <button onclick="key('4')">4</button><button onclick="key('5')">5</button><button onclick="key('6')">6</button>
+   <button onclick="key('7')">7</button><button onclick="key('8')">8</button><button onclick="key('9')">9</button>
+   <button onclick="key('clear')">⌫</button><button onclick="key('0')">0</button><button onclick="key('enter')">↵</button>
   </div>
-
-  <!-- ================= APPLICATION PRINCIPALE ================= -->
-  <div id="app">
-    <header class="app-header">
-      <div class="header-left" id="header-left"></div>
-      <div class="header-title" id="header-title">Dossiers</div>
-      <div class="header-right" id="header-right"></div>
-    </header>
-
-    <main class="view-container" id="main-view"></main>
-
-    <!-- Barre d'actions sélection multiple -->
-    <div id="selection-bar">
-      <button type="button" class="sel-action" onclick="openBatchTargetModal('move')">
-        <span>Déplacer</span>
-      </button>
-      <button type="button" class="sel-action" onclick="openBatchTargetModal('copy')">
-        <span>Copier</span>
-      </button>
-      <button type="button" class="sel-action danger" onclick="deleteSelectedMedia()">
-        <span>Supprimer</span>
-      </button>
-    </div>
-
-    <!-- Navigation basse -->
-    <nav class="tab-bar" id="tab-bar">
-      <button type="button" class="tab-item active" data-tab="folders" onclick="switchTab('folders')">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path>
-        </svg>
-        <span>Dossiers</span>
-      </button>
-      <button type="button" class="tab-item" data-tab="html" onclick="switchTab('html')">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <polyline points="16 18 22 12 16 6"></polyline>
-          <polyline points="8 6 2 12 8 18"></polyline>
-        </svg>
-        <span>Apps HTML</span>
-      </button>
-      <button type="button" class="tab-item" data-tab="reddit" onclick="switchTab('reddit')">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="10"></circle>
-          <path d="M17 13c0 2.2-2.2 4-5 4s-5-1.8-5-4"></path>
-          <circle cx="9.5" cy="11" r="1" fill="currentColor"></circle>
-          <circle cx="14.5" cy="11" r="1" fill="currentColor"></circle>
-        </svg>
-        <span>Reddit</span>
-      </button>
-      <button type="button" class="tab-item" data-tab="settings" onclick="switchTab('settings')">
-        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-          <circle cx="12" cy="12" r="3"></circle>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
-        </svg>
-        <span>Réglages</span>
-      </button>
-    </nav>
-  </div>
-
-  <!-- ================= VISIONNEUSE PLEIN ÉCRAN ================= -->
-  <div id="media-viewer">
-    <div class="viewer-top">
-      <button type="button" class="icon-btn" onclick="closeMediaViewer()">Fermer</button>
-      <div id="viewer-title" style="font-size:14px; font-weight:600; max-width:180px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></div>
-      <button type="button" class="icon-btn" onclick="openSingleMediaOptions()">Options</button>
-    </div>
-    <div class="viewer-stage" id="viewer-stage">
-      <img id="viewer-img" style="display:none;" alt="" />
-      <video id="viewer-video" style="display:none;" controls playsinline></video>
-    </div>
-  </div>
-
-  <!-- ================= DIAPORAMA STYLE STORIES ================= -->
-  <div id="slideshow-viewer">
-    <div class="story-bars" id="story-bars"></div>
-    <div class="story-header">
-      <span id="story-label" style="font-size:13px; font-weight:600;"></span>
-      <button type="button" class="icon-btn" style="height:30px; font-size:12px;" onclick="stopSlideshow()">Quitter</button>
-    </div>
-    <div class="story-stage" id="story-stage">
-      <div class="story-tap-left" onclick="prevStory()"></div>
-      <div class="story-tap-right" onclick="nextStory()"></div>
-      <img id="story-img" style="display:none;" alt="" />
-      <video id="story-video" style="display:none;" playsinline></video>
-    </div>
-  </div>
-
-  <!-- ================= LECTEUR D'APPLICATION HTML PLEIN ÉCRAN ================= -->
-  <div id="html-runner">
-    <button type="button" class="runner-close-pill" onclick="closeHtmlRunner()">Fermer l'app</button>
-    <iframe id="html-iframe"></iframe>
-  </div>
-
-  <!-- ================= MODALE GÉNÉRIQUE ================= -->
-  <div class="modal-backdrop" id="modal-backdrop" onclick="if(event.target===this) closeModal()">
-    <div class="modal-sheet" id="modal-content"></div>
-  </div>
-
-  <!-- Inputs cachés -->
-  <input type="file" id="media-file-input" multiple accept="image/*,video/*" style="display:none;" />
-  <input type="file" id="reddit-file-input" multiple accept="image/*,video/*" style="display:none;" />
-  <input type="file" id="html-file-input" multiple accept=".html,.htm" style="display:none;" />
-  <input type="file" id="zip-file-input" accept=".zip" style="display:none;" />
-
-  <script>
-    /* =====================================================================
-       1. CODE SECRET (PAR DÉFAUT 0507)
-    ===================================================================== */
-    const PIN_STORAGE_KEY = 'vault_secret_pin_v1';
-    if (!localStorage.getItem(PIN_STORAGE_KEY)) {
-      localStorage.setItem(PIN_STORAGE_KEY, '0507');
-    }
-
-    let enteredPin = '';
-    const lockScreen = document.getElementById('lock-screen');
-    const pinDots = document.getElementById('pin-dots').children;
-
-    function updatePinDots() {
-      for (let i = 0; i < 4; i++) {
-        pinDots[i].classList.toggle('filled', i < enteredPin.length);
-      }
-    }
-
-    function lockApp() {
-      enteredPin = '';
-      updatePinDots();
-      lockScreen.classList.remove('hidden');
-      stopSlideshow();
-      closeMediaViewer();
-    }
-
-    document.querySelectorAll('.key-btn[data-key]').forEach(btn => {
-      btn.addEventListener('click', function () {
-        if (enteredPin.length >= 4) return;
-        enteredPin += this.getAttribute('data-key');
-        updatePinDots();
-        if (enteredPin.length === 4) {
-          const validPin = localStorage.getItem(PIN_STORAGE_KEY) || '0507';
-          if (enteredPin === validPin) {
-            setTimeout(() => {
-              lockScreen.classList.add('hidden');
-              enteredPin = '';
-              updatePinDots();
-            }, 100);
-          } else {
-            const dotsEl = document.getElementById('pin-dots');
-            dotsEl.classList.add('shake');
-            setTimeout(() => {
-              dotsEl.classList.remove('shake');
-              enteredPin = '';
-              updatePinDots();
-            }, 400);
-          }
-        }
-      });
-    });
-
-    document.getElementById('key-del').addEventListener('click', () => {
-      enteredPin = enteredPin.slice(0, -1);
-      updatePinDots();
-    });
-
-    document.addEventListener('visibilitychange', () => {
-      if (document.hidden) lockApp();
-    });
-
-    /* =====================================================================
-       2. BASE DE DONNÉES INDEXEDDB
-    ===================================================================== */
-    let db;
-    const DB_NAME = 'VaultMediaDB';
-    const DB_VERSION = 1;
-
-    function initDB() {
-      return new Promise((resolve, reject) => {
-        const req = indexedDB.open(DB_NAME, DB_VERSION);
-        req.onupgradeneeded = e => {
-          const d = e.target.result;
-          if (!d.objectStoreNames.contains('folders')) {
-            d.createObjectStore('folders', { keyPath: 'id' });
-          }
-          if (!d.objectStoreNames.contains('media')) {
-            const mStore = d.createObjectStore('media', { keyPath: 'id' });
-            mStore.createIndex('folderId', 'folderId', { unique: false });
-          }
-          if (!d.objectStoreNames.contains('htmlApps')) {
-            d.createObjectStore('htmlApps', { keyPath: 'id' });
-          }
-        };
-        req.onsuccess = e => {
-          db = e.target.result;
-          resolve(db);
-        };
-        req.onerror = e => reject(e);
-      });
-    }
-
-    function dbGetAll(storeName) {
-      return new Promise(resolve => {
-        const tx = db.transaction(storeName, 'readonly');
-        const req = tx.objectStore(storeName).getAll();
-        req.onsuccess = () => resolve(req.result || []);
-      });
-    }
-
-    function dbGetByIndex(storeName, indexName, val) {
-      return new Promise(resolve => {
-        const tx = db.transaction(storeName, 'readonly');
-        const idx = tx.objectStore(storeName).index(indexName);
-        const req = idx.getAll(val);
-        req.onsuccess = () => resolve(req.result || []);
-      });
-    }
-
-    function dbPut(storeName, item) {
-      return new Promise(resolve => {
-        const tx = db.transaction(storeName, 'readwrite');
-        tx.objectStore(storeName).put(item);
-        tx.oncomplete = () => resolve();
-      });
-    }
-
-    function dbDelete(storeName, id) {
-      return new Promise(resolve => {
-        const tx = db.transaction(storeName, 'readwrite');
-        tx.objectStore(storeName).delete(id);
-        tx.oncomplete = () => resolve();
-      });
-    }
-
-    /* =====================================================================
-       3. NAVIGATION & RETOUR SWIPE BORD GAUCHE
-    ===================================================================== */
-    let currentTab = 'folders';
-    let currentFolderId = null;
-    let currentFolderName = '';
-    let folderMediaList = [];
-    let selectionMode = false;
-    let selectedMediaIds = new Set();
-    let activeSingleMedia = null;
-    let pendingRedditFiles = [];
-    let currentRunnerBlobUrl = null;
-
-    let edgeTouchStartX = 0;
-    let edgeTouchStartY = 0;
-    document.addEventListener('touchstart', e => {
-      if (e.touches.length === 1) {
-        edgeTouchStartX = e.touches[0].clientX;
-        edgeTouchStartY = e.touches[0].clientY;
-      }
-    }, { passive: true });
-
-    document.addEventListener('touchend', e => {
-      if (edgeTouchStartX <= 28 && e.changedTouches.length === 1) {
-        const dx = e.changedTouches[0].clientX - edgeTouchStartX;
-        const dy = Math.abs(e.changedTouches[0].clientY - edgeTouchStartY);
-        if (dx > 75 && dy < 60) {
-          if (document.getElementById('media-viewer').classList.contains('active')) {
-            closeMediaViewer();
-          } else if (currentTab === 'folders' && currentFolderId) {
-            exitFolder();
-          }
-        }
-      }
-      edgeTouchStartX = 999;
-    }, { passive: true });
-
-    function switchTab(tab) {
-      if (selectionMode) cancelSelection();
-      currentTab = tab;
-      currentFolderId = null;
-      document.querySelectorAll('.tab-item').forEach(el => {
-        el.classList.toggle('active', el.dataset.tab === tab);
-      });
-      renderView();
-    }
-
-    async function renderView() {
-      const headerLeft = document.getElementById('header-left');
-      const headerTitle = document.getElementById('header-title');
-      const headerRight = document.getElementById('header-right');
-      const mainView = document.getElementById('main-view');
-
-      headerLeft.innerHTML = '';
-      headerRight.innerHTML = '';
-
-      if (currentTab === 'folders') {
-        if (!currentFolderId) {
-          headerTitle.textContent = 'Dossiers';
-          headerLeft.innerHTML = `
-            <button type="button" class="icon-btn" onclick="openSlideshowSetup()" title="Diaporama">
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><polygon points="5 3 19 12 5 21 5 3"></polygon></svg>
-              <span>Diapo</span>
-            </button>`;
-          headerRight.innerHTML = `
-            <button type="button" class="icon-btn primary circle" onclick="promptCreateFolder()">+</button>`;
-          await renderFoldersList(mainView);
-        } else {
-          headerTitle.textContent = currentFolderName;
-          if (selectionMode) {
-            headerLeft.innerHTML = `<button type="button" class="icon-btn" onclick="cancelSelection()">Annuler</button>`;
-            headerRight.innerHTML = `<span style="font-size:13px; color:var(--text-dim);">${selectedMediaIds.size} sélect.</span>`;
-          } else {
-            headerLeft.innerHTML = `<button type="button" class="icon-btn" onclick="exitFolder()">‹ Dossiers</button>`;
-            headerRight.innerHTML = `<button type="button" class="icon-btn primary circle" onclick="document.getElementById('media-file-input').click()">+</button>`;
-          }
-          await renderFolderMedia(mainView);
-        }
-      } else if (currentTab === 'html') {
-        headerTitle.textContent = 'Applications HTML';
-        headerRight.innerHTML = `<button type="button" class="icon-btn primary circle" onclick="document.getElementById('html-file-input').click()">+</button>`;
-        await renderHtmlApps(mainView);
-      } else if (currentTab === 'reddit') {
-        headerTitle.textContent = 'Reddit';
-        renderRedditTab(mainView);
-      } else if (currentTab === 'settings') {
-        headerTitle.textContent = 'Réglages';
-        renderSettingsTab(mainView);
-      }
-    }
-
-    /* =====================================================================
-       4. DOSSIERS & COUVERTURES
-    ===================================================================== */
-    async function renderFoldersList(container) {
-      const folders = await dbGetAll('folders');
-      folders.sort((a, b) => a.createdAt - b.createdAt);
-
-      if (folders.length === 0) {
-        container.innerHTML = `<div class="empty-state">Aucun dossier.<br>Appuyez sur <b>+</b> en haut à droite pour créer votre premier dossier.</div>`;
-        return;
-      }
-
-      let html = `<div class="folders-grid">`;
-      for (const f of folders) {
-        const items = await dbGetByIndex('media', 'folderId', f.id);
-        items.sort((a, b) => a.createdAt - b.createdAt);
-        const coverSrc = items.length > 0 ? items[0].thumb : null;
-        html += `
-          <div class="folder-card" onclick="openFolder('${f.id}', '${escapeHtml(f.name)}')">
-            <div class="folder-cover">
-              ${coverSrc
-                ? `<img src="${coverSrc}" alt="" />`
-                : `<svg class="folder-placeholder" width="44" height="44" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"></path></svg>`
-              }
-            </div>
-            <div class="folder-info">
-              <div class="folder-name">${escapeHtml(f.name)}</div>
-              <button type="button" class="folder-more" onclick="event.stopPropagation(); openFolderMenu('${f.id}', '${escapeHtml(f.name)}')">•••</button>
-            </div>
-          </div>`;
-      }
-      html += `</div>`;
-      container.innerHTML = html;
-    }
-
-    function promptCreateFolder() {
-      openModal(`
-        <h3 class="modal-title">Nouveau dossier</h3>
-        <input type="text" id="new-folder-name" class="form-input" placeholder="Nom du dossier (ex: Dossier 1)" />
-        <button type="button" class="sheet-btn primary" onclick="confirmCreateFolder()">Créer</button>
-        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-      setTimeout(() => document.getElementById('new-folder-name')?.focus(), 100);
-    }
-
-    async function confirmCreateFolder() {
-      const input = document.getElementById('new-folder-name');
-      const name = (input.value || '').trim();
-      if (!name) return;
-      await dbPut('folders', {
-        id: 'fld_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-        name,
-        createdAt: Date.now()
-      });
-      closeModal();
-      renderView();
-    }
-
-    function openFolderMenu(id, name) {
-      openModal(`
-        <h3 class="modal-title">${name}</h3>
-        <button type="button" class="sheet-btn" onclick="promptRenameFolder('${id}', '${name}')">Renommer le dossier</button>
-        <button type="button" class="sheet-btn danger" onclick="deleteFolder('${id}')">Supprimer le dossier</button>
-        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-    }
-
-    function promptRenameFolder(id, oldName) {
-      openModal(`
-        <h3 class="modal-title">Renommer le dossier</h3>
-        <input type="text" id="rename-folder-input" class="form-input" value="${oldName}" />
-        <button type="button" class="sheet-btn primary" onclick="confirmRenameFolder('${id}')">Enregistrer</button>
-        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-    }
-
-    async function confirmRenameFolder(id) {
-      const val = document.getElementById('rename-folder-input').value.trim();
-      if (!val) return;
-      const folders = await dbGetAll('folders');
-      const f = folders.find(x => x.id === id);
-      if (f) {
-        f.name = val;
-        await dbPut('folders', f);
-      }
-      closeModal();
-      renderView();
-    }
-
-    async function deleteFolder(id) {
-      const items = await dbGetByIndex('media', 'folderId', id);
-      for (const item of items) {
-        await dbDelete('media', item.id);
-      }
-      await dbDelete('folders', id);
-      closeModal();
-      renderView();
-    }
-
-    function openFolder(id, name) {
-      currentFolderId = id;
-      currentFolderName = name;
-      selectionMode = false;
-      selectedMediaIds.clear();
-      renderView();
-    }
-
-    function exitFolder() {
-      currentFolderId = null;
-      selectionMode = false;
-      selectedMediaIds.clear();
-      document.getElementById('selection-bar').classList.remove('active');
-      renderView();
-    }
-
-    /* =====================================================================
-       5. IMPORT & MINIATURES PHOTOS / VIDÉOS + RENOMMAGE
-    ===================================================================== */
-    function generateVideoThumbnail(file) {
-      return new Promise(resolve => {
-        const video = document.createElement('video');
-        video.preload = 'metadata';
-        video.muted = true;
-        video.playsInline = true;
-        const url = URL.createObjectURL(file);
-        video.src = url;
-        video.onloadeddata = () => {
-          video.currentTime = Math.min(0.2, video.duration || 0);
-        };
-        video.onseeked = () => {
-          const canvas = document.createElement('canvas');
-          const ratio = video.videoWidth / (video.videoHeight || 1);
-          canvas.width = 360;
-          canvas.height = Math.round(360 / (ratio || 1));
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(video, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.75);
-          URL.revokeObjectURL(url);
-          resolve({ thumb: dataUrl, duration: Math.round(video.duration || 0) });
-        };
-        video.onerror = () => {
-          URL.revokeObjectURL(url);
-          resolve({ thumb: '', duration: 0 });
-        };
-      });
-    }
-
-    function generateImageThumbnail(file) {
-      return new Promise(resolve => {
-        const img = new Image();
-        const url = URL.createObjectURL(file);
-        img.onload = () => {
-          const canvas = document.createElement('canvas');
-          const ratio = img.width / (img.height || 1);
-          canvas.width = 360;
-          canvas.height = Math.round(360 / (ratio || 1));
-          const ctx = canvas.getContext('2d');
-          ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
-          const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
-          URL.revokeObjectURL(url);
-          resolve(dataUrl);
-        };
-        img.onerror = () => {
-          URL.revokeObjectURL(url);
-          resolve('');
-        };
-        img.src = url;
-      });
-    }
-
-    async function saveFilesToFolder(files, targetFolderId, prefixOverride = null) {
-      const existing = await dbGetByIndex('media', 'folderId', targetFolderId);
-      let indexCounter = existing.length + 1;
-
-      for (const file of files) {
-        const isVideo = file.type.startsWith('video/');
-        const ext = (file.name.split('.').pop() || (isVideo ? 'mp4' : 'jpg')).toLowerCase();
-        const cleanBase = file.name.replace(/\.[^/.]+$/, '').replace(/[^a-zA-Z0-9À-ÿ _-]/g, '').trim();
-        const prefix = prefixOverride || (isVideo ? 'Video' : 'Photo');
-        const finalName = cleanBase && !cleanBase.toLowerCase().startsWith('img_') && !cleanBase.toLowerCase().startsWith('pxl_')
-          ? `${cleanBase}.${ext}`
-          : `${prefix}_${String(indexCounter).padStart(3, '0')}.${ext}`;
-        indexCounter++;
-
-        let thumb = '';
-        let duration = 0;
-        if (isVideo) {
-          const meta = await generateVideoThumbnail(file);
-          thumb = meta.thumb;
-          duration = meta.duration;
-        } else {
-          thumb = await generateImageThumbnail(file);
-        }
-
-        await dbPut('media', {
-          id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-          folderId: targetFolderId,
-          name: finalName,
-          type: isVideo ? 'video' : 'image',
-          mime: file.type,
-          blob: file,
-          thumb,
-          duration,
-          createdAt: Date.now() + indexCounter
-        });
-      }
-    }
-
-    document.getElementById('media-file-input').addEventListener('change', async e => {
-      const files = Array.from(e.target.files || []);
-      if (!files.length || !currentFolderId) return;
-      await saveFilesToFolder(files, currentFolderId);
-      e.target.value = '';
-      renderView();
-    });
-
-    async function renderFolderMedia(container) {
-      folderMediaList = await dbGetByIndex('media', 'folderId', currentFolderId);
-      folderMediaList.sort((a, b) => a.createdAt - b.createdAt);
-
-      if (folderMediaList.length === 0) {
-        container.innerHTML = `<div class="empty-state">Ce dossier est vide.<br>Appuyez sur <b>+</b> pour importer des photos ou vidéos.</div>`;
-        return;
-      }
-
-      let html = `<div class="media-grid ${selectionMode ? 'selection-mode' : ''}">`;
-      folderMediaList.forEach((m, idx) => {
-        const isSel = selectedMediaIds.has(m.id);
-        const durText = m.duration ? formatDuration(m.duration) : 'VIDÉO';
-        html += `
-          <div class="media-item ${isSel ? 'selected' : ''}"
-               data-id="${m.id}"
-               ontouchstart="handleMediaTouchStart(event, '${m.id}')"
-               ontouchmove="handleMediaTouchMove(event)"
-               ontouchend="handleMediaTouchEnd(event, '${m.id}', ${idx})">
-            <img src="${m.thumb}" alt="" />
-            <div class="media-name-tag">${escapeHtml(m.name)}</div>
-            ${m.type === 'video' ? `<div class="video-badge">▶ ${durText}</div>` : ''}
-            <div class="select-check">${isSel ? '✓' : ''}</div>
-          </div>`;
-      });
-      html += `</div>`;
-      container.innerHTML = html;
-    }
-
-    /* =====================================================================
-       6. GESTION ANTI-GLISSEMENT (SCROLL TRANQUILLE SANS OUVERTURE)
-    ===================================================================== */
-    let longPressTimer = null;
-    let longPressTriggered = false;
-    let touchStartX = 0;
-    let touchStartY = 0;
-    let isScrollingGesture = false;
-    const SCROLL_THRESHOLD = 12;
-
-    function handleMediaTouchStart(e, id) {
-      if (e.touches.length !== 1) return;
-      longPressTriggered = false;
-      isScrollingGesture = false;
-      touchStartX = e.touches[0].clientX;
-      touchStartY = e.touches[0].clientY;
-
-      longPressTimer = setTimeout(() => {
-        if (!isScrollingGesture) {
-          longPressTriggered = true;
-          if (!selectionMode) {
-            selectionMode = true;
-            selectedMediaIds.clear();
-          }
-          toggleMediaSelection(id);
-        }
-      }, 650);
-    }
-
-    function handleMediaTouchMove(e) {
-      if (e.touches.length !== 1) return;
-      const dx = Math.abs(e.touches[0].clientX - touchStartX);
-      const dy = Math.abs(e.touches[0].clientY - touchStartY);
-      if (dx > SCROLL_THRESHOLD || dy > SCROLL_THRESHOLD) {
-        isScrollingGesture = true;
-        clearTimeout(longPressTimer);
-      }
-    }
-
-    function handleMediaTouchEnd(e, id, idx) {
-      clearTimeout(longPressTimer);
-
-      if (isScrollingGesture) {
-        isScrollingGesture = false;
-        return;
-      }
-
-      if (longPressTriggered) {
-        e.preventDefault();
-        return;
-      }
-
-      if (selectionMode) {
-        e.preventDefault();
-        toggleMediaSelection(id);
-      } else {
-        openMediaViewer(idx);
-      }
-    }
-
-    function toggleMediaSelection(id) {
-      if (selectedMediaIds.has(id)) {
-        selectedMediaIds.delete(id);
-      } else {
-        selectedMediaIds.add(id);
-      }
-      document.getElementById('selection-bar').classList.toggle('active', selectionMode);
-      renderView();
-    }
-
-    function cancelSelection() {
-      selectionMode = false;
-      selectedMediaIds.clear();
-      document.getElementById('selection-bar').classList.remove('active');
-      renderView();
-    }
-
-    async function deleteSelectedMedia() {
-      for (const id of selectedMediaIds) {
-        await dbDelete('media', id);
-      }
-      cancelSelection();
-    }
-
-    async function openBatchTargetModal(actionType) {
-      const folders = await dbGetAll('folders');
-      const targets = folders.filter(f => f.id !== currentFolderId);
-      if (targets.length === 0) {
-        openModal(`<h3 class="modal-title">Aucun autre dossier</h3><p style="text-align:center;color:var(--text-dim);">Créez d'abord un second dossier.</p><button type="button" class="sheet-btn" onclick="closeModal()">Fermer</button>`);
-        return;
-      }
-      let btns = targets.map(f =>
-        `<button type="button" class="sheet-btn" onclick="executeBatchAction('${actionType}', '${f.id}')">${escapeHtml(f.name)}</button>`
-      ).join('');
-      openModal(`
-        <h3 class="modal-title">${actionType === 'move' ? 'Déplacer vers' : 'Copier vers'}</h3>
-        ${btns}
-        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-    }
-
-    async function executeBatchAction(actionType, targetFolderId) {
-      for (const id of selectedMediaIds) {
-        const item = folderMediaList.find(m => m.id === id);
-        if (!item) continue;
-        if (actionType === 'move') {
-          item.folderId = targetFolderId;
-          await dbPut('media', item);
-        } else {
-          await dbPut('media', {
-            ...item,
-            id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-            folderId: targetFolderId,
-            createdAt: Date.now()
-          });
-        }
-      }
-      closeModal();
-      cancelSelection();
-    }
-
-    /* =====================================================================
-       7. VISIONNEUSE PLEIN ÉCRAN
-    ===================================================================== */
-    let currentViewerUrl = null;
-    let imgScale = 1, imgPanX = 0, imgPanY = 0;
-    let initialPinchDist = 0, initialScale = 1;
-    let panStartX = 0, panStartY = 0, swipeDownStartY = 0;
-
-    function openMediaViewer(index) {
-      const item = folderMediaList[index];
-      if (!item) return;
-      activeSingleMedia = item;
-
-      const viewer = document.getElementById('media-viewer');
-      const imgEl = document.getElementById('viewer-img');
-      const vidEl = document.getElementById('viewer-video');
-      document.getElementById('viewer-title').textContent = item.name;
-
-      if (currentViewerUrl) URL.revokeObjectURL(currentViewerUrl);
-      currentViewerUrl = URL.createObjectURL(item.blob);
-
-      imgScale = 1; imgPanX = 0; imgPanY = 0;
-      imgEl.style.transform = `translate(0px, 0px) scale(1)`;
-
-      if (item.type === 'video') {
-        imgEl.style.display = 'none';
-        vidEl.style.display = 'block';
-        vidEl.src = currentViewerUrl;
-        vidEl.play().catch(() => {});
-      } else {
-        vidEl.pause();
-        vidEl.style.display = 'none';
-        imgEl.style.display = 'block';
-        imgEl.src = currentViewerUrl;
-      }
-
-      viewer.classList.add('active');
-    }
-
-    function closeMediaViewer() {
-      const viewer = document.getElementById('media-viewer');
-      const vidEl = document.getElementById('viewer-video');
-      vidEl.pause();
-      vidEl.src = '';
-      viewer.classList.remove('active');
-      if (currentViewerUrl) {
-        URL.revokeObjectURL(currentViewerUrl);
-        currentViewerUrl = null;
-      }
-    }
-
-    const stageEl = document.getElementById('viewer-stage');
-    stageEl.addEventListener('touchstart', e => {
-      if (e.touches.length === 2) {
-        initialPinchDist = Math.hypot(
-          e.touches[0].clientX - e.touches[1].clientX,
-          e.touches[0].clientY - e.touches[1].clientY
-        );
-        initialScale = imgScale;
-      } else if (e.touches.length === 1) {
-        panStartX = e.touches[0].clientX - imgPanX;
-        panStartY = e.touches[0].clientY - imgPanY;
-        swipeDownStartY = e.touches[0].clientY;
-      }
-    }, { passive: true });
-
-    stageEl.addEventListener('touchmove', e => {
-      const imgEl = document.getElementById('viewer-img');
-      if (e.touches.length === 2 && imgEl.style.display !== 'none') {
-        const dist = Math.hypot(
-          e.touches[0].clientX - e.touches[1].clientX,
-          e.touches[0].clientY - e.touches[1].clientY
-        );
-        imgScale = Math.min(Math.max(1, initialScale * (dist / initialPinchDist)), 5);
-        imgEl.style.transform = `translate(${imgPanX}px, ${imgPanY}px) scale(${imgScale})`;
-      } else if (e.touches.length === 1 && imgScale > 1 && imgEl.style.display !== 'none') {
-        imgPanX = e.touches[0].clientX - panStartX;
-        imgPanY = e.touches[0].clientY - panStartY;
-        imgEl.style.transform = `translate(${imgPanX}px, ${imgPanY}px) scale(${imgScale})`;
-      }
-    }, { passive: true });
-
-    stageEl.addEventListener('touchend', e => {
-      if (imgScale <= 1.05 && e.changedTouches.length === 1) {
-        const dy = e.changedTouches[0].clientY - swipeDownStartY;
-        if (dy > 95) closeMediaViewer();
-      }
-    }, { passive: true });
-
-    function openSingleMediaOptions() {
-      if (!activeSingleMedia) return;
-      openModal(`
-        <h3 class="modal-title">${escapeHtml(activeSingleMedia.name)}</h3>
-        <button type="button" class="sheet-btn" onclick="promptRenameSingleMedia()">Renommer</button>
-        <button type="button" class="sheet-btn" onclick="singleBatchAction('move')">Déplacer vers un dossier</button>
-        <button type="button" class="sheet-btn" onclick="singleBatchAction('copy')">Copier vers un dossier</button>
-        <button type="button" class="sheet-btn danger" onclick="deleteSingleMedia()">Supprimer</button>
-        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-    }
-
-    function promptRenameSingleMedia() {
-      openModal(`
-        <h3 class="modal-title">Renommer le fichier</h3>
-        <input type="text" id="rename-media-input" class="form-input" value="${escapeHtml(activeSingleMedia.name)}" />
-        <button type="button" class="sheet-btn primary" onclick="confirmRenameSingleMedia()">Enregistrer</button>
-        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-    }
-
-    async function confirmRenameSingleMedia() {
-      const val = document.getElementById('rename-media-input').value.trim();
-      if (!val) return;
-      activeSingleMedia.name = val;
-      await dbPut('media', activeSingleMedia);
-      document.getElementById('viewer-title').textContent = val;
-      closeModal();
-      renderView();
-    }
-
-    function singleBatchAction(type) {
-      selectedMediaIds.clear();
-      selectedMediaIds.add(activeSingleMedia.id);
-      closeMediaViewer();
-      openBatchTargetModal(type);
-    }
-
-    async function deleteSingleMedia() {
-      await dbDelete('media', activeSingleMedia.id);
-      closeModal();
-      closeMediaViewer();
-      renderView();
-    }
-
-    /* =====================================================================
-       8. DIAPORAMA STYLE STORIES INSTAGRAM
-    ===================================================================== */
-    let storyQueue = [];
-    let storyIndex = 0;
-    let storyPhotoDurationSec = 3;
-    let storyAnimFrame = null;
-    let storyStartTime = 0;
-    let storyObjectUrl = null;
-
-    async function openSlideshowSetup() {
-      const folders = await dbGetAll('folders');
-      if (folders.length === 0) {
-        openModal(`<h3 class="modal-title">Aucun dossier</h3><p style="text-align:center;color:var(--text-dim);">Créez d'abord au moins un dossier avec des médias.</p><button type="button" class="sheet-btn" onclick="closeModal()">Fermer</button>`);
-        return;
-      }
-
-      const listHtml = folders.map(f => `
-        <label class="check-row">
-          <span>${escapeHtml(f.name)}</span>
-          <input type="checkbox" class="diapo-folder-cb" value="${f.id}" checked style="width:20px;height:20px;accent-color:var(--accent);" />
-        </label>
-      `).join('');
-
-      openModal(`
-        <h3 class="modal-title">Lancer un diaporama</h3>
-        <div style="margin-bottom:14px;">${listHtml}</div>
-        <label style="display:block;font-size:13px;color:var(--text-dim);margin-bottom:6px;">Durée par photo (secondes) — Vidéos lues en entier :</label>
-        <input type="number" id="diapo-duration" class="form-input" value="3" min="1" max="60" />
-        <button type="button" class="sheet-btn primary" onclick="startSlideshow()">Démarrer (Aléatoire)</button>
-        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-    }
-
-    async function startSlideshow() {
-      const checkedBoxes = Array.from(document.querySelectorAll('.diapo-folder-cb:checked'));
-      if (checkedBoxes.length === 0) return;
-      storyPhotoDurationSec = Math.max(1, parseInt(document.getElementById('diapo-duration').value || '3', 10));
-
-      let pool = [];
-      for (const cb of checkedBoxes) {
-        const items = await dbGetByIndex('media', 'folderId', cb.value);
-        pool = pool.concat(items);
-      }
-      if (pool.length === 0) {
-        closeModal();
-        return;
-      }
-
-      for (let i = pool.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
-        [pool[i], pool[j]] = [pool[j], pool[i]];
-      }
-
-      storyQueue = pool;
-      storyIndex = 0;
-      closeModal();
-
-      const barsContainer = document.getElementById('story-bars');
-      barsContainer.innerHTML = storyQueue.map((_, i) =>
-        `<div class="story-bar-bg"><div class="story-bar-fill" id="story-fill-${i}"></div></div>`
-      ).join('');
-
-      document.getElementById('slideshow-viewer').classList.add('active');
-      playStoryItem(0);
-    }
-
-    function playStoryItem(idx) {
-      cancelAnimationFrame(storyAnimFrame);
-      const vid = document.getElementById('story-video');
-      const img = document.getElementById('story-img');
-      vid.pause();
-      vid.onended = null;
-      vid.ontimeupdate = null;
-
-      if (idx < 0) idx = 0;
-      if (idx >= storyQueue.length) {
-        stopSlideshow();
-        return;
-      }
-      storyIndex = idx;
-
-      for (let i = 0; i < storyQueue.length; i++) {
-        const fill = document.getElementById(`story-fill-${i}`);
-        if (fill) fill.style.width = i < idx ? '100%' : '0%';
-      }
-
-      const item = storyQueue[idx];
-      document.getElementById('story-label').textContent = `${item.name} (${idx + 1}/${storyQueue.length})`;
-
-      if (storyObjectUrl) URL.revokeObjectURL(storyObjectUrl);
-      storyObjectUrl = URL.createObjectURL(item.blob);
-
-      if (item.type === 'video') {
-        img.style.display = 'none';
-        vid.style.display = 'block';
-        vid.src = storyObjectUrl;
-        vid.play().catch(() => {});
-        vid.ontimeupdate = () => {
-          const fill = document.getElementById(`story-fill-${storyIndex}`);
-          if (fill && vid.duration) {
-            fill.style.width = `${(vid.currentTime / vid.duration) * 100}%`;
-          }
-        };
-        vid.onended = () => nextStory();
-      } else {
-        vid.style.display = 'none';
-        img.style.display = 'block';
-        img.src = storyObjectUrl;
-        storyStartTime = performance.now();
-        const totalMs = storyPhotoDurationSec * 1000;
-
-        const tick = now => {
-          const pct = Math.min(100, ((now - storyStartTime) / totalMs) * 100);
-          const fill = document.getElementById(`story-fill-${storyIndex}`);
-          if (fill) fill.style.width = `${pct}%`;
-          if (pct >= 100) {
-            nextStory();
-          } else {
-            storyAnimFrame = requestAnimationFrame(tick);
-          }
-        };
-        storyAnimFrame = requestAnimationFrame(tick);
-      }
-    }
-
-    function nextStory() {
-      playStoryItem(storyIndex + 1);
-    }
-
-    function prevStory() {
-      playStoryItem(storyIndex - 1);
-    }
-
-    function stopSlideshow() {
-      cancelAnimationFrame(storyAnimFrame);
-      const vid = document.getElementById('story-video');
-      vid.pause();
-      vid.src = '';
-      document.getElementById('slideshow-viewer').classList.remove('active');
-      if (storyObjectUrl) {
-        URL.revokeObjectURL(storyObjectUrl);
-        storyObjectUrl = null;
-      }
-    }
-
-    /* =====================================================================
-       9. LECTEUR D'APPLICATIONS HTML PLEIN ÉCRAN (BLOB URL COMPLET)
-    ===================================================================== */
-    document.getElementById('html-file-input').addEventListener('change', async e => {
-      const files = Array.from(e.target.files || []);
-      for (const file of files) {
-        const blob = new Blob([await file.arrayBuffer()], { type: 'text/html;charset=utf-8' });
-        await dbPut('htmlApps', {
-          id: 'app_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
-          name: file.name.replace(/\.html?$/i, ''),
-          blob,
-          createdAt: Date.now()
-        });
-      }
-      e.target.value = '';
-      renderView();
-    });
-
-    async function renderHtmlApps(container) {
-      const apps = await dbGetAll('htmlApps');
-      if (apps.length === 0) {
-        container.innerHTML = `<div class="empty-state">Aucune application HTML.<br>Appuyez sur <b>+</b> pour importer vos fichiers <code>.html</code> et les lancer en plein écran.</div>`;
-        return;
-      }
-      let html = `<div class="settings-card">`;
-      for (const app of apps) {
-        html += `
-          <div class="settings-row" onclick="launchHtmlApp('${app.id}')">
-            <span style="font-weight:600;">${escapeHtml(app.name)}</span>
-            <div style="display:flex;gap:10px;align-items:center;">
-              <span style="color:var(--accent);font-size:13px;">Lancer</span>
-              <button type="button" onclick="event.stopPropagation(); deleteHtmlApp('${app.id}')" style="background:none;border:none;color:var(--danger);font-size:16px;">✕</button>
-            </div>
-          </div>`;
-      }
-      html += `</div>`;
-      container.innerHTML = html;
-    }
-
-    async function launchHtmlApp(id) {
-      const apps = await dbGetAll('htmlApps');
-      const app = apps.find(a => a.id === id);
-      if (!app) return;
-      if (currentRunnerBlobUrl) URL.revokeObjectURL(currentRunnerBlobUrl);
-
-      let sourceBlob = app.blob;
-      if (!sourceBlob && app.content) {
-        sourceBlob = new Blob([app.content], { type: 'text/html;charset=utf-8' });
-      }
-      currentRunnerBlobUrl = URL.createObjectURL(sourceBlob);
-      const iframe = document.getElementById('html-iframe');
-      iframe.src = currentRunnerBlobUrl;
-      document.getElementById('html-runner').classList.add('active');
-    }
-
-    function closeHtmlRunner() {
-      const iframe = document.getElementById('html-iframe');
-      iframe.src = 'about:blank';
-      document.getElementById('html-runner').classList.remove('active');
-      if (currentRunnerBlobUrl) {
-        URL.revokeObjectURL(currentRunnerBlobUrl);
-        currentRunnerBlobUrl = null;
-      }
-    }
-
-    async function deleteHtmlApp(id) {
-      await dbDelete('htmlApps', id);
-      renderView();
-    }
-
-    /* =====================================================================
-       10. ONGLET UNIQUEMENT REDDIT & ENREGISTREMENT DANS UN DOSSIER
-    ===================================================================== */
-    function renderRedditTab(container) {
-      container.innerHTML = `
-        <div class="reddit-hero">
-          <div style="font-size:28px;font-weight:800;color:var(--reddit);margin-bottom:8px;">Reddit</div>
-          <p style="font-size:14px;color:var(--text-dim);margin:0 0 18px;line-height:1.45;">
-            Ouvrez Reddit, puis importez ici la photo ou vidéo enregistrée depuis Reddit pour choisir le dossier où la sauvegarder.
-          </p>
-          <a href="https://www.reddit.com" target="_blank" rel="noopener" style="text-decoration:none;display:block;margin-bottom:10px;">
-            <button type="button" class="sheet-btn reddit" style="margin-bottom:0;">Ouvrir Reddit</button>
-          </a>
-          <button type="button" class="sheet-btn primary" style="margin-bottom:0;" onclick="document.getElementById('reddit-file-input').click()">
-            Enregistrer un média Reddit dans un dossier
-          </button>
-        </div>
-      `;
-    }
-
-    document.getElementById('reddit-file-input').addEventListener('change', async e => {
-      const files = Array.from(e.target.files || []);
-      e.target.value = '';
-      if (!files.length) return;
-
-      const folders = await dbGetAll('folders');
-      if (folders.length === 0) {
-        openModal(`
-          <h3 class="modal-title">Aucun dossier disponible</h3>
-          <p style="text-align:center;color:var(--text-dim);">Créez d'abord un dossier dans l'onglet Dossiers.</p>
-          <button type="button" class="sheet-btn" onclick="closeModal()">Fermer</button>
-        `);
-        return;
-      }
-
-      pendingRedditFiles = files;
-      const btns = folders.map(f =>
-        `<button type="button" class="sheet-btn" onclick="confirmRedditSaveToFolder('${f.id}')">${escapeHtml(f.name)}</button>`
-      ).join('');
-
-      openModal(`
-        <h3 class="modal-title">Dans quel dossier enregistrer ?</h3>
-        ${btns}
-        <button type="button" class="sheet-btn" onclick="pendingRedditFiles=[]; closeModal()">Annuler</button>
-      `);
-    });
-
-    async function confirmRedditSaveToFolder(folderId) {
-      if (!pendingRedditFiles.length) return;
-      await saveFilesToFolder(pendingRedditFiles, folderId, 'Reddit');
-      pendingRedditFiles = [];
-      closeModal();
-      switchTab('folders');
-    }
-
-    /* =====================================================================
-       11. RÉGLAGES : CHANGEMENT DE CODE & EXPORT / IMPORT ZIP
-    ===================================================================== */
-    function renderSettingsTab(container) {
-      container.innerHTML = `
-        <div class="settings-card">
-          <div class="settings-row" onclick="openChangePinModal()">
-            <span>Modifier le code d'accès</span>
-            <span style="color:var(--text-dim);">›</span>
-          </div>
-          <div class="settings-row" onclick="lockApp()">
-            <span>Verrouiller maintenant</span>
-            <span style="color:var(--text-dim);">›</span>
-          </div>
-        </div>
-
-        <div class="settings-card">
-          <div class="settings-row" onclick="exportAllToZip()">
-            <span style="color:var(--accent);font-weight:600;">Exporter tout en fichier ZIP</span>
-            <span style="color:var(--text-dim);">↓</span>
-          </div>
-          <div class="settings-row" onclick="document.getElementById('zip-file-input').click()">
-            <span style="color:var(--success);font-weight:600;">Importer un fichier ZIP</span>
-            <span style="color:var(--text-dim);">↑</span>
-          </div>
-        </div>
-      `;
-    }
-
-    function openChangePinModal() {
-      openModal(`
-        <h3 class="modal-title">Modifier le code</h3>
-        <input type="password" inputmode="numeric" maxlength="4" id="pin-old" class="form-input" placeholder="Code actuel (4 chiffres)" />
-        <input type="password" inputmode="numeric" maxlength="4" id="pin-new1" class="form-input" placeholder="Nouveau code (4 chiffres)" />
-        <input type="password" inputmode="numeric" maxlength="4" id="pin-new2" class="form-input" placeholder="Confirmer le nouveau code" />
-        <div id="pin-error-msg" style="color:var(--danger);font-size:13px;margin-bottom:10px;text-align:center;"></div>
-        <button type="button" class="sheet-btn primary" onclick="confirmChangePin()">Valider</button>
-        <button type="button" class="sheet-btn" onclick="closeModal()">Annuler</button>
-      `);
-    }
-
-    function confirmChangePin() {
-      const oldVal = document.getElementById('pin-old').value;
-      const n1 = document.getElementById('pin-new1').value;
-      const n2 = document.getElementById('pin-new2').value;
-      const err = document.getElementById('pin-error-msg');
-      const currentPin = localStorage.getItem(PIN_STORAGE_KEY) || '0507';
-
-      if (oldVal !== currentPin) {
-        err.textContent = 'Code actuel incorrect.';
-        return;
-      }
-      if (!/^\d{4}$/.test(n1)) {
-        err.textContent = 'Le nouveau code doit contenir 4 chiffres.';
-        return;
-      }
-      if (n1 !== n2) {
-        err.textContent = 'Les deux nouveaux codes ne correspondent pas.';
-        return;
-      }
-      localStorage.setItem(PIN_STORAGE_KEY, n1);
-      closeModal();
-    }
-
-    async function exportAllToZip() {
-      if (typeof JSZip === 'undefined') return;
-      openModal(`<h3 class="modal-title">Création du ZIP...</h3><p style="text-align:center;color:var(--text-dim);">Préparation de vos dossiers et médias en cours.</p>`);
-      const zip = new JSZip();
-      const folders = await dbGetAll('folders');
-
-      for (const f of folders) {
-        const folderZip = zip.folder(f.name);
-        const items = await dbGetByIndex('media', 'folderId', f.id);
-        for (const item of items) {
-          folderZip.file(item.name, item.blob);
-        }
-      }
-
-      const content = await zip.generateAsync({ type: 'blob' });
-      const url = URL.createObjectURL(content);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = `Sauvegarde_Coffre_${new Date().toISOString().slice(0, 10)}.zip`;
-      document.body.appendChild(a);
-      a.click();
-      a.remove();
-      URL.revokeObjectURL(url);
-      closeModal();
-    }
-
-    document.getElementById('zip-file-input').addEventListener('change', async e => {
-      const file = e.target.files?.[0];
-      if (!file || typeof JSZip === 'undefined') return;
-
-      openModal(`<h3 class="modal-title">Importation du ZIP...</h3><p style="text-align:center;color:var(--text-dim);">Reconstruction des dossiers en cours.</p>`);
-      const zip = await JSZip.loadAsync(file);
-      const existingFolders = await dbGetAll('folders');
-      const folderMap = {};
-      existingFolders.forEach(f => { folderMap[f.name] = f.id; });
-
-      const entries = Object.keys(zip.files);
-      for (const path of entries) {
-        const zipEntry = zip.files[path];
-        if (zipEntry.dir) continue;
-
-        const parts = path.split('/').filter(Boolean);
-        const fileName = parts.pop();
-        if (!fileName || fileName.startsWith('.')) continue;
-
-        const folderName = parts.length > 0 ? parts[parts.length - 1] : 'Import ZIP';
-        let targetFolderId = folderMap[folderName];
-
-        if (!targetFolderId) {
-          targetFolderId = 'fld_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
-          await dbPut('folders', {
-            id: targetFolderId,
-            name: folderName,
-            createdAt: Date.now()
-          });
-          folderMap[folderName] = targetFolderId;
-        }
-
-        const ext = (fileName.split('.').pop() || '').toLowerCase();
-        const isVideo = ['mp4', 'mov', 'webm', 'm4v', 'avi'].includes(ext);
-        const isImage = ['jpg', 'jpeg', 'png', 'gif', 'webp', 'heic'].includes(ext);
-        if (!isVideo && !isImage) continue;
-
-        const rawBlob = await zipEntry.async('blob');
-        const typedBlob = new Blob([rawBlob], { type: isVideo ? `video/${ext === 'mov' ? 'quicktime' : 'mp4'}` : `image/${ext === 'jpg' ? 'jpeg' : ext}` });
-
-        let thumb = '';
-        let duration = 0;
-        if (isVideo) {
-          const meta = await generateVideoThumbnail(typedBlob);
-          thumb = meta.thumb;
-          duration = meta.duration;
-        } else {
-          thumb = await generateImageThumbnail(typedBlob);
-        }
-
-        await dbPut('media', {
-          id: 'med_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7),
-          folderId: targetFolderId,
-          name: fileName,
-          type: isVideo ? 'video' : 'image',
-          mime: typedBlob.type,
-          blob: typedBlob,
-          thumb,
-          duration,
-          createdAt: Date.now()
-        });
-      }
-
-      e.target.value = '';
-      closeModal();
-      switchTab('folders');
-    });
-
-    /* =====================================================================
-       12. UTILITAIRES MODALES & FORMATAGE
-    ===================================================================== */
-    function openModal(html) {
-      document.getElementById('modal-content').innerHTML = html;
-      document.getElementById('modal-backdrop').classList.add('active');
-    }
-
-    function closeModal() {
-      document.getElementById('modal-backdrop').classList.remove('active');
-    }
-
-    function formatDuration(sec) {
-      const m = Math.floor(sec / 60);
-      const s = sec % 60;
-      return `${m}:${String(s).padStart(2, '0')}`;
-    }
-
-    function escapeHtml(str) {
-      return String(str).replace(/[&<>"']/g, m => ({
-        '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
-      })[m]);
-    }
-
-    initDB().then(() => {
-      renderView();
-    });
-  </script>
+  <p id="lock-msg" style="font-size:11px;margin-top:18px">Code initial : 0507</p>
+ </div>
+</div>
+
+<script>
+const $=id=>document.getElementById(id);
+const read=(k,d)=>{try{return JSON.parse(localStorage.getItem('nexus_'+k))??d}catch{return d}};
+const write=(k,v)=>localStorage.setItem('nexus_'+k,JSON.stringify(v));
+let pin=read('pin','0507'),typed='',currentPrompt='',ideas=read('ideas',[]),media=read('media',[]);
+let db;
+
+function toast(s){
+ $('toast').textContent=s;
+ $('toast').style.display='block';
+ clearTimeout(window.tt);
+ window.tt=setTimeout(()=>$('toast').style.display='none',2300);
+}
+function key(k){
+ if(k==='clear')typed=typed.slice(0,-1);
+ else if(k==='enter'){
+  if(typed===pin){
+   $('lockscreen').style.display='none';typed='';$('lock-msg').textContent='Code initial : 0507';
+  }else{$('lock-msg').textContent='Code incorrect';typed='';}
+ }else if(typed.length<4)typed+=k;
+ document.querySelectorAll('.dot').forEach((d,i)=>d.classList.toggle('fill',i<typed.length));
+ if(typed.length===4)setTimeout(()=>key('enter'),120);
+}
+function lockNow(){
+ typed='';
+ $('lockscreen').style.display='flex';
+ document.querySelectorAll('.dot').forEach(d=>d.classList.remove('fill'));
+}
+function changePin(){
+ let p=$('newpin').value;
+ if(!/^\d{4}$/.test(p)){toast('Choisis exactement 4 chiffres.');return}
+ pin=p;write('pin',p);$('newpin').value='';toast('Code modifié.');
+}
+function go(p){
+ document.querySelectorAll('.page').forEach(x=>x.classList.toggle('active',x.id===p));
+ document.querySelectorAll('.nav button').forEach(x=>x.classList.toggle('active',x.dataset.page===p));
+ if(p==='vault')renderVault();
+ if(p==='ideas')renderIdeas();
+ if(p==='explore')renderExplore();
+ window.scrollTo(0,0);
+}
+const prompts=[
+ ['Un personnage, mille facettes','Imagine un personnage fictif adulte avec une identité visuelle forte. Définis son style, son décor signature et trois ambiances photographiques cohérentes.'],
+ ['Une nuit cinématographique','Construis une séquence en trois plans dans une suite contemporaine : plan d’ambiance, portrait rapproché, détail narratif. Garde une lumière et une palette constantes.'],
+ ['Éditorial haute couture','Crée un éditorial glamour sophistiqué autour de matières, silhouettes, bijoux et lumière sculptée. Privilégie une esthétique magazine premium.'],
+ ['Un monde parallèle','Imagine un lieu privé et irréel, entre architecture futuriste, lumière néon et atmosphère feutrée. Décline-le en cinq images cohérentes.'],
+ ['Le détail qui raconte','Construis une image autour d’un détail visuel : reflet, tissu, bijou, lumière sur une matière ou geste subtil. Laisse le décor raconter le reste.'],
+ ['Mini-film vertical','Écris un storyboard de six plans pour une vidéo verticale courte : ouverture intrigante, découverte du décor, portrait, mouvement, détail, plan final.']
+];
+function ideaCard(x){return `<div class="idea"><b>${esc(x.title)}</b><p>${esc(x.body||'')}</p></div>`}
+function newDaily(){
+ let x=prompts[Math.floor(Math.random()*prompts.length)];
+ $('daily').innerHTML=ideaCard({title:x[0],body:x[1]})+
+ `<button class="link" onclick="useIdea('${encodeURIComponent(x[0])}','${encodeURIComponent(x[1])}')">Développer dans le Studio ↗</button>`;
+}
+function renderExplore(){
+ let arr=[...prompts].sort(()=>Math.random()-.5).slice(0,4);
+ $('explore-list').innerHTML=arr.map((x,i)=>`<div class="card" style="margin:12px 0">
+ <div class="eyebrow">Piste ${String(i+1).padStart(2,'0')}</div><h2 style="margin:8px 0">${esc(x[0])}</h2><p>${esc(x[1])}</p>
+ <button class="btn secondary small" onclick="useIdea('${encodeURIComponent(x[0])}','${encodeURIComponent(x[1])}')">Explorer cette idée</button></div>`).join('');
+}
+function useIdea(t,b){
+ $('kind').value='Scène cinématographique';
+ $('details').value=decodeURIComponent(b);
+ $('prompt-output').textContent='';
+ go('studio');toast('Idée transférée au Studio.');
+}
+function buildPrompt(){
+ let fields={
+  kind:$('kind').value,subject:$('subject').value||'personnage fictif adulte à définir',
+  mood:$('mood').value,place:$('place').value||'décor à définir',
+  details:$('details').value||'composition soignée, détails réalistes, cohérence esthétique',
+  format:$('format').value
+ };
+ currentPrompt=`BRIEF NEXUS — ${fields.kind}
+
+SUJET : ${fields.subject}. Le sujet représenté est fictif et adulte.
+AMBIANCE : ${fields.mood}.
+DÉCOR : ${fields.place}.
+DIRECTION ARTISTIQUE : ${fields.details}.
+FORMAT : ${fields.format}.
+
+QUALITÉ : composition maîtrisée, anatomie naturelle, textures détaillées, éclairage cinématographique, profondeur de champ cohérente, rendu haut de gamme. Maintenir la cohérence du personnage et de l'univers visuel.`;
+ $('prompt-output').textContent=currentPrompt;toast('Ton brief est prêt.');
+}
+function surprisePrompt(){
+ let x=prompts[Math.floor(Math.random()*prompts.length)];
+ $('details').value=x[1];
+ $('kind').value=['Portrait artistique','Scène cinématographique','Ambiance / univers visuel'][Math.floor(Math.random()*3)];
+ $('mood').selectedIndex=Math.floor(Math.random()*$('mood').options.length);
+ buildPrompt();
+}
+async function copyPrompt(){
+ if(!currentPrompt){toast('Compose d’abord un brief.');return}
+ try{await navigator.clipboard.writeText(currentPrompt);toast('Brief copié.')}
+ catch{toast('Copie non disponible dans ce navigateur.')}
+}
+function savePrompt(){
+ if(!currentPrompt)buildPrompt();
+ let title=$('subject').value.trim()||$('kind').value+' — '+new Date().toLocaleDateString('fr-FR');
+ ideas.unshift({id:Date.now(),title,body:currentPrompt,date:new Date().toISOString()});
+ write('ideas',ideas);toast('Idée enregistrée dans ta mémoire.');renderRecent();
+}
+function renderIdeas(){
+ if(!ideas.length){
+  $('ideas-list').innerHTML='<div class="empty"><strong>Aucune idée enregistrée.</strong>Crée ton premier concept dans le Studio.</div>';
+  return;
+ }
+ $('ideas-list').innerHTML=ideas.map(x=>`<div class="card" style="margin:10px 0">
+ <div class="row between"><b>${esc(x.title)}</b><button class="link danger" onclick="deleteIdea(${x.id})">Supprimer</button></div>
+ <p style="font-size:11px">${new Date(x.date).toLocaleString('fr-FR')}</p>
+ <div class="prompt">${esc(x.body)}</div>
+ <div class="row wrap" style="margin-top:10px"><button class="btn secondary small" onclick="loadIdea(${x.id})">Reprendre</button><button class="btn ghost small" onclick="copyText(${x.id})">Copier</button></div>
+ </div>`).join('');
+}
+function renderRecent(){
+ let el=$('recent');
+ el.innerHTML=ideas.length?ideas.slice(0,2).map(x=>ideaCard(x)).join(''):'<div class="empty">Tes projets récents apparaîtront ici.</div>';
+}
+function loadIdea(id){
+ let x=ideas.find(a=>a.id===id);if(!x)return;
+ currentPrompt=x.body;$('prompt-output').textContent=x.body;go('studio');
+}
+async function copyText(id){
+ let x=ideas.find(a=>a.id===id);
+ if(x)try{await navigator.clipboard.writeText(x.body);toast('Copié.')}catch{toast('Copie indisponible.')}
+}
+function deleteIdea(id){
+ ideas=ideas.filter(x=>x.id!==id);write('ideas',ideas);renderIdeas();renderRecent();
+}
+function clearIdeas(){
+ if(confirm('Effacer toutes les idées enregistrées ?')){
+  ideas=[];write('ideas',ideas);renderIdeas();renderRecent();toast('Idées effacées.');
+ }
+}
+function esc(s){
+ return String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+function exportData(){
+ let blob=new Blob([JSON.stringify({ideas,exported:new Date().toISOString()},null,2)],{type:'application/json'});
+ download(blob,'nexus-ideas.json');
+}
+function download(blob,name){
+ let a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;a.click();
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+}
+function openDB(){
+ return new Promise((res,rej)=>{
+  let r=indexedDB.open('NEXUS_MEDIA',1);
+  r.onupgradeneeded=()=>r.result.createObjectStore('files',{keyPath:'id'});
+  r.onsuccess=()=>{db=r.result;res(db)};
+  r.onerror=()=>rej(r.error);
+ });
+}
+function dbPut(v){
+ return new Promise((res,rej)=>{
+  let t=db.transaction('files','readwrite');t.objectStore('files').put(v);
+  t.oncomplete=res;t.onerror=()=>rej(t.error);
+ });
+}
+function dbGet(id){
+ return new Promise((res,rej)=>{
+  let r=db.transaction('files').objectStore('files').get(id);
+  r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error);
+ });
+}
+function dbDel(id){
+ return new Promise((res,rej)=>{
+  let t=db.transaction('files','readwrite');t.objectStore('files').delete(id);
+  t.oncomplete=res;t.onerror=()=>rej(t.error);
+ });
+}
+async function importMedia(files){
+ for(let f of files){
+  let id=Date.now()+Math.random();
+  try{
+   await dbPut({id,file:f});
+   media.unshift({id,name:f.name,type:f.type,folder:'À trier',date:new Date().toISOString(),trash:false});
+  }catch(e){toast('Stockage insuffisant ou fichier trop volumineux.');break}
+ }
+ write('media',media);$('filepick').value='';renderVault();toast('Import terminé.');
+}
+async function renderVault(){
+ let folder=$('folder-filter').value;
+ let arr=media.filter(x=>folder==='all'?!x.trash:folder==='Corbeille'?x.trash:!x.trash&&x.folder===folder);
+ $('media-count').textContent=arr.length+' média(s)';
+ $('vault-empty').classList.toggle('hide',arr.length>0);
+ let grid=$('media-grid');grid.innerHTML='';
+ for(let x of arr){
+  let el=document.createElement('div');el.className='media';
+  let f=await dbGet(x.id);
+  if(f){
+   let url=URL.createObjectURL(f.file);
+   let node=x.type.startsWith('video/')?document.createElement('video'):document.createElement('img');
+   node.src=url;if(node.tagName==='VIDEO')node.muted=true;el.appendChild(node);
+  }else el.innerHTML='<div class="fallback">Aperçu indisponible</div>';
+  let tag=document.createElement('span');tag.className='tag';tag.textContent=x.type.startsWith('video/')?'VIDÉO':'PHOTO';
+  el.appendChild(tag);el.onclick=()=>mediaActions(x);grid.appendChild(el);
+ }
+}
+function mediaActions(x){
+ let opts=x.trash?
+ `<button class="btn" onclick="restoreMedia(${x.id})">Restaurer</button><button class="btn ghost danger" onclick="deleteMedia(${x.id},true)">Supprimer définitivement</button>`:
+ `<div class="field"><label>Dossier</label><select id="move-folder"><option>À trier</option><option>Favoris</option><option>Inspiration</option><option>Créations</option></select></div><button class="btn secondary" onclick="moveMedia(${x.id})">Déplacer</button><button class="btn ghost" onclick="deleteMedia(${x.id},false)">Mettre à la corbeille (30 jours)</button>`;
+ $('sheet').innerHTML=`<div class="row between"><b>${esc(x.name)}</b><button class="link" onclick="closeModal()">Fermer</button></div><p>${new Date(x.date).toLocaleString('fr-FR')}</p>${opts}`;
+ $('modal').classList.add('show');
+}
+function closeModal(){$('modal').classList.remove('show')}
+function moveMedia(id){
+ let x=media.find(a=>a.id===id);x.folder=$('move-folder').value;
+ write('media',media);closeModal();renderVault();toast('Média déplacé.');
+}
+function deleteMedia(id,hard){
+ if(hard){dbDel(id);media=media.filter(a=>a.id!==id)}
+ else{let x=media.find(a=>a.id===id);x.trash=true;x.deletedAt=Date.now()}
+ write('media',media);closeModal();renderVault();
+ toast(hard?'Média supprimé.':'Média déplacé dans la corbeille.');
+}
+function restoreMedia(id){
+ let x=media.find(a=>a.id===id);x.trash=false;x.folder='À trier';delete x.deletedAt;
+ write('media',media);closeModal();renderVault();toast('Média restauré.');
+}
+async function cleanupTrash(){
+ let now=Date.now(),keep=[];
+ for(let x of media){
+  if(x.trash&&now-(x.deletedAt||now)>30*86400000)await dbDel(x.id);
+  else keep.push(x);
+ }
+ media=keep;write('media',media);
+}
+newDaily();
+renderRecent();
+renderExplore();
+openDB().then(cleanupTrash).catch(()=>toast('Stockage média indisponible dans ce navigateur.'));
+</script>
 </body>
 </html>
